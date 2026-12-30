@@ -22,6 +22,10 @@ android {
             "\"https://raw.githubusercontent.com/MuzRC/DocScannerMY/main/version.json\""
         )
 
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+        }
+
         vectorDrawables {
             useSupportLibrary = true
         }

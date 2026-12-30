@@ -29,9 +29,11 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
 ------------------------------------------------------------
 - Konsep Teras (DISAHKAN PENGGUNA):
-  * Aplikasi kamera harian AI 100% luar talian (saiz APK tidak dihadkan demi keupayaan AI maksimum) yang dilengkapi mod "Text Scanner Upgrade" gaya Snap30 serta pilihan OCR & AI BYOK di Tetapan.
+  * Aplikasi kamera harian AI 100% luar talian (semua enjin AI offline dikekalkan penuh tanpa buang ciri) yang dilengkapi mod "Text Scanner Upgrade" gaya Snap30 serta pilihan OCR & AI BYOK di Tetapan.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
-- Kebergantungan Utama (app/build.gradle.kts — LENGKAP FASA 6A):
+- Konfigurasi Binaan & Kebergantungan (DIKEMAS KINI FASA 6.1):
+  * gradle.properties (FASA 6.1): org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8 dan org.gradle.workers.max=2 bagi menyelesaikan ralat OutOfMemoryError pada tugas :app:packageRelease (ApkFlinger).
+  * app/build.gradle.kts (FASA 6.1): Menambah ndk { abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a")) } supaya semua peranti Android sebenar (64-bit & 32-bit) disokong sambil membuang pustaka emulator PC (x86/x86_64) yang membebankan RAM pembungkusan APK.
   * CameraX 1.4.1 (core, camera2, lifecycle, view, extensions).
   * ML Kit Document Scanner 16.0.0, Text Recognition 16.0.1, Image Labeling 17.0.9, Face Detection 16.1.7, Barcode Scanning 17.3.0, Object Detection 17.0.2, Selfie Segmentation 16.0.0-beta6, Language ID 17.0.6, On-Device Translate 17.0.3.
 - Enjin AI Luar Talian & Hibrid (SIAP FASA 2, 5A, 5.1, 5.3, 5.4 & FASA 6A):
@@ -43,10 +45,9 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * AiPhotoEnhancer.kt: Auto-AWB teredam, Adaptive Shadow Lift LUT, profil warna adegan/swafoto, dan penajaman tepi zum HD (>= 1.45x, 4096 px & JPEG 95%).
   * CameraExtensionsHelper.kt, ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt, ScanHistoryStore.kt.
 - Integrasi UI Penuh AI Luar Talian (SIAP FASA 6B):
-  * CameraScreen.kt: Bar pil pantas di bawah bar atas (Mod Perkakasan + Bokeh AI + Malam 3x), penangkapan 3 bingkai berturut-turut bersama penunjuk kemajuan langsung semasa Mod Malam 3x aktif, bingkai biru penjejak objek bergerak + auto-fokus objek (apabila tiada wajah), bingkai penjejak wajah + auto-fokus wajah + Smile Shutter, kad terapung QR/Kod Bar, amaran kualiti, peluncur EV & penunjuk Zon Tajam Zum.
-  * ScanResultScreen.kt: Bar cip Alat AI Offline baharu di bawah penapis dokumen (**Buang Bayang**, **Bokeh AI**, **Latar Putih**) yang boleh ditogol secara tidak merosakkan; kad **Terjemah Offline & Tindakan AI** kini memaparkan cip **Offline -> BM** dan **Offline -> EN** (100% offline tanpa BYOK) di samping cip tindakan BYOK Gemini.
-  * SettingsScreen.kt: Menambah suis **Potret Bokeh AI Perisian**, **Mod Malam Multi-Bingkai 3x**, **Penjejak & Auto-Fokus Objek Bergerak**, dan **Auto Buang Bayang Dokumen (Anti-Shadow)**.
-  * DocScannerViewModel.kt & MainActivity.kt: Menyambungkan pemprosesan Bokeh AI & Night Stack 3x terus daripada kamera biasa, penggabungan non-destruktif Buang Bayang/Bokeh/Latar Putih dalam editor halaman, terjemahan offline, Quick Settings Tile ("Imbas Teks"), dan kongsi masuk WhatsApp/Galeri.
+  * CameraScreen.kt: Bar pil pantas (Mod Perkakasan + Bokeh AI + Malam 3x), tangkapan 3 bingkai malam dengan penunjuk kemajuan langsung, bingkai biru Penjejak Objek + Auto-Fokus Objek, bingkai Wajah + Smile Shutter, kad QR/Kod Bar, amaran kualiti, peluncur EV & penunjuk Zon Tajam Zum.
+  * ScanResultScreen.kt: Bar cip Alat AI Offline (Buang Bayang, Bokeh AI, Latar Putih) dan kad Terjemah Offline (Offline -> BM, Offline -> EN) + Tindakan AI BYOK.
+  * SettingsScreen.kt, DocScannerViewModel.kt & MainActivity.kt: Integrasi penuh semua suis AI, Quick Settings Tile ("Imbas Teks"), dan kongsi masuk WhatsApp/Galeri.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
@@ -54,7 +55,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 6B - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 6.1 - LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -130,17 +131,19 @@ DocScannerMY/
 [SUDAH DILAKSANAKAN]
 - FASA 0 hingga FASA 5.4 (SELESAI & DISAHKAN BERJAYA - 30 Disember 2026):
   * Rangka asas, kamera harian & Text Scanner gaya Snap30, OCR boleh togol + BYOK, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, AI kamera depan & belakang, Zum HD, Pengesan Wajah Sebenar + Smile Shutter, QR Langsung, Baiki Adegan Whole-Word, Auto-EV & Auto-AWB/Shadow Lift.
-- FASA 6A (SELESAI - 30 Disember 2026):
-  * 5 enjin AI luar talian baharu: AiPortraitBokehEngine.kt, DocumentShadowRemover.kt, OfflineTranslatorEngine.kt, SoftwareNightStacker.kt, dan Penjejak Objek Bergerak dalam AiSceneAnalyzer.kt beserta kebergantungan ML Kit.
-- FASA 6B (DIJANA - 30 Disember 2026):
-  * Integrasi UI penuh kesemua 5 ciri AI luar talian Fasa 6A dalam DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, MainActivity.kt, dan handoff.txt.
+- FASA 6A & FASA 6B (SELESAI KOMPILASI KOTLIN & R8 - 30 Disember 2026):
+  * 5 enjin AI luar talian baharu (Bokeh AI Perisian & Latar Putih, Buang Bayang Dokumen, Terjemah Offline BM/EN, Mod Malam Multi-Bingkai 3x, Penjejak Objek Bergerak) serta integrasi UI penuh.
+- FASA 6.1 (DIJANA - 30 Disember 2026):
+  * Membaiki ralat OutOfMemoryError (Java heap space) pada :app:packageRelease dengan menaikkan org.gradle.jvmargs daripada -Xmx2048m kepada -Xmx4096m -XX:MaxMetaspaceSize=1024m serta mengehadkan org.gradle.workers.max=2 dalam gradle.properties.
+  * Menambah ndk.abiFilters ("arm64-v8a", "armeabi-v7a") dalam app/build.gradle.kts untuk membuang pustaka emulator PC (x86/x86_64) tanpa membuang sebarang ciri AI luar talian.
+  * Mengemas kini handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa6B_UI_AIOffline.zip ke ~/DocScannerMY dan push ke GitHub (TANPA [skip ci]) untuk membina keluaran Release APK Fasa 6B di GitHub Actions.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa6_1_FixOOM.zip ke ~/DocScannerMY dan push ke GitHub (branch main) untuk melengkapkan binaan Release APK Fasa 6 di GitHub Actions.
 
 [DALAM PERANCANGAN]
-- Kemas kini terus melalui In-App Updater (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang) selepas binaan Fasa 6B siap di GitHub Actions.
-- Ujian lapangan Fasa 6B:
+- Kemas kini terus melalui In-App Updater (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang) selepas binaan Fasa 6.1 siap di GitHub Actions.
+- Ujian lapangan Fasa 6:
   1. Uji pil "Bokeh AI" pada kamera depan & belakang serta cip "Bokeh AI" & "Latar Putih" pada Skrin Hasil.
   2. Uji pil "Malam 3x" dalam bilik malap (3 tangkapan pantas berturut-turut + gabungan anti-hingar).
   3. Uji cip "Buang Bayang" pada dokumen kertas yang ada bayang tangan/telefon.
@@ -148,17 +151,14 @@ DocScannerMY/
   5. Uji cip "Offline -> BM" dan "Offline -> EN" pada teks OCR tanpa memerlukan kunci API BYOK.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 6B - INTEGRASI UI AI OFFLINE)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 6.1 - PEMBAIKAN OOM PACKAGE RELEASE)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/ScanResultScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
+- gradle.properties
+- app/build.gradle.kts
 - handoff.txt
 
 [DIPADAM]
