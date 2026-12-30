@@ -86,6 +86,39 @@ enum class AppThemeMode(val label: String) {
     }
 }
 
+enum class CameraExtensionOption(val label: String) {
+    NORMAL("Normal"),
+    AUTO("AI Auto"),
+    HDR("HDR"),
+    NIGHT("Malam");
+
+    companion object {
+        fun fromName(name: String?): CameraExtensionOption =
+            entries.firstOrNull { it.name == name } ?: AUTO
+    }
+}
+
+enum class AiSceneType(val label: String, val shortHint: String) {
+    UMUM("Normal", "Kamera harian"),
+    DOKUMEN("Dokumen / Teks", "Teks dikesan — ketik untuk imbas pantas"),
+    MALAM("Cahaya Malap", "Penggalak cahaya rendah diaktifkan"),
+    MAKANAN("Makanan", "Tona warna hangat & lebih menyelerakan"),
+    LANDSKAP("Landskap", "Warna alam & langit lebih menyerlah"),
+    POTRET("Potret", "Tona semula jadi untuk wajah");
+
+    companion object {
+        fun fromName(name: String?): AiSceneType =
+            entries.firstOrNull { it.name == name } ?: UMUM
+    }
+}
+
+enum class AiTextAction(val label: String, val shortLabel: String) {
+    TERJEMAH_BM("Terjemah ke Bahasa Melayu", "Terjemah BM"),
+    TERJEMAH_EN("Terjemah ke Bahasa Inggeris", "Terjemah EN"),
+    RINGKAS("Ringkaskan Isi Penting", "Ringkas"),
+    SUSUN_RESIT("Susun Resit / Jadual", "Susun Resit");
+}
+
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.GELAP,
     val defaultCaptureMode: CaptureMode = CaptureMode.CAMERA,
@@ -96,7 +129,10 @@ data class AppSettings(
     val autoSaveToGallery: Boolean = true,
     val autoCopyExtractedText: Boolean = false,
     val showCameraGrid: Boolean = true,
-    val scannerPageLimit: Int = 5
+    val scannerPageLimit: Int = 5,
+    val aiCameraEnabled: Boolean = true,
+    val aiPhotoEnhanceEnabled: Boolean = true,
+    val preferredExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO
 ) {
     val hasByokApiKey: Boolean
         get() = geminiApiKey.trim().length >= 16

@@ -5,7 +5,7 @@ Pencipta      : Musa Bin Sarudin (MuzRC)
 Repositori    : https://github.com/MuzRC/DocScannerMY
 Pakej         : com.muzrc.docscannermy
 Platform      : Android (Kotlin + Jetpack Compose)
-Sasaran Khas  : Aplikasi Kamera Harian dengan Naik Taraf Text Scanner (Enjin ML Kit Document Scanner gaya Snap30 + OCR Luar Talian + Pilihan AI BYOK Gemini)
+Sasaran Khas  : Aplikasi Kamera Harian AI dengan Naik Taraf Text Scanner (CameraX + Extensions HDR/Malam + AI Scene + ML Kit Document Scanner gaya Snap30 + OCR Luar Talian + AI BYOK Gemini)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Bahasa Melayu
@@ -29,32 +29,31 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
 ------------------------------------------------------------
 - Konsep Teras (DISAHKAN PENGGUNA):
-  * Berfungsi sebagai aplikasi kamera biasa (terus buka paparan kamera) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
+  * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera + CameraX Extensions HDR/Malam) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
-- Rangka Asas & Storan Tetapan BYOK (SIAP FASA 1):
-  * AppModels.kt, SettingsStore.kt (BYOK setempat tanpa hardcode), AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
-- Enjin Kamera Biasa, Text Scanner Upgrade & OCR Hibrid BYOK (SIAP FASA 2 & DISAHKAN FASA 4):
+- Rangka Asas & Storan Tetapan BYOK + AI Kamera (SIAP FASA 1 & DIKEMAS KINI FASA 5A):
+  * AppModels.kt: CaptureMode, ImageFilterMode, CompressQuality, OcrEngineMode, AppThemeMode, CameraExtensionOption (NORMAL, AUTO, HDR, NIGHT), AiSceneType (UMUM, DOKUMEN, MALAM, MAKANAN, LANDSKAP, POTRET), AiTextAction (TERJEMAH_BM, TERJEMAH_EN, RINGKAS, SUSUN_RESIT), AppSettings (termasuk aiCameraEnabled, aiPhotoEnhanceEnabled, preferredExtensionMode, geminiApiKey BYOK).
+  * SettingsStore.kt, AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
+- Enjin Kamera, Text Scanner Upgrade, AI Kamera & OCR Hibrid BYOK (SIAP FASA 2 & FASA 5A):
   * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
   * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
   * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
-  * TextOcrEngine.kt (ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK melalui HttpURLConnection + testByokApiKey).
+  * CameraExtensionsHelper.kt (FASA 5A): Pembungkus CameraX Extensions (Auto, HDR, Mod Malam / Night) dengan semakan sokongan perkakasan & sandaran automatik selamat ke Normal.
+  * AiSceneAnalyzer.kt (FASA 5A): Penganalisis CameraX ImageAnalysis masa nyata luar talian (ML Kit Text Recognition + ML Kit Image Labeling 17.0.9 + anggaran kecerahan Y-plane, dihadkan setiap 700 ms dengan penstabilan adegan) untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, dan Potret.
+  * AiPhotoEnhancer.kt (FASA 5A): Profil penambahbaik warna native mengikut adegan AI (Makanan, Landskap, Malam, Dokumen) tanpa merosakkan foto Normal/Potret.
+  * TextOcrEngine.kt (FASA 2 + FASA 5A): ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK + fungsi baharu runSmartTextAction (Terjemah BM, Terjemah EN, Ringkas, Susun Resit/Jadual).
   * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
-- ViewModel & Antara Muka Penuh Jetpack Compose (SIAP FASA 3 & DISAHKAN FASA 4):
-  * DocScannerApp.kt, DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, HistoryScreen.kt, SettingsScreen.kt, UpdaterCard.kt, MainActivity.kt.
-- Pintasan Pantas & Terima Kongsi WhatsApp/Galeri (SIAP FASA 4.1):
-  * QuickTextScanTileService.kt: Quick Settings Tile ("Imbas Teks") pada panel atas Android (sokongan penuh API 26-35 termasuk PendingIntent Android 14+/15) supaya boleh melancarkan Text Scanner terus dari mana-mana aplikasi termasuk semasa membuka WhatsApp.
-  * Terima Kongsi Masuk (ACTION_SEND & ACTION_SEND_MULTIPLE untuk image/*): Pilih Kongsi -> Imbas Teks (DocScannerMY) daripada WhatsApp atau Galeri untuk terus membuka skrin Hasil & menjalankan OCR (sehingga 20 gambar sekali gus).
-  * Sokongan STILL_IMAGE_CAMERA untuk pelancar tersuai atau gerak isyarat sistem.
+- ViewModel, Antara Muka Penuh, Pintasan & Kongsi Masuk (SIAP FASA 3, 4 & 4.1; INTEGRASI UI AI DIRANCANG FASA 5B):
+  * QuickTextScanTileService.kt, ACTION_SEND / ACTION_SEND_MULTIPLE dari WhatsApp/Galeri, STILL_IMAGE_CAMERA.
+  * Fasa 5B akan menyambungkan suis AI pada bar atas CameraScreen, pemilih HDR/Malam/Auto, lencana adegan langsung, butang terapung "Dokumen dikesan — Imbas", serta bar tindakan AI BYOK (Terjemah/Ringkas/Susun Resit) pada ScanResultScreen.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
-  * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" (APK tersimpan) dalam UpdaterCard.kt pada Skrin Tetapan.
-  * UpdateChecker.kt menyemak version.json daripada https://raw.githubusercontent.com/MuzRC/DocScannerMY/main/version.json dengan sandaran GitHub Releases API.
-  * UpdateDownloadService.kt menjalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), disusuli pengesahan saiz & SHA-256.
-  * Auto-install tidak menyekat dilaksanakan melalui FileProvider bersama notifikasi "Pasang Sekarang" dan semakan canRequestPackageInstalls() bagi mengelakkan aplikasi membeku (install freeze).
+  * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
+  * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
 - Aliran Kerja CI/CD & Rahsia Repositori (DISAHKAN BERJAYA FASA 4):
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4.1 - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 5A - ENJIN AI LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -80,6 +79,9 @@ DocScannerMY/
         │   │   ├── ScanHistoryStore.kt
         │   │   └── SettingsStore.kt
         │   ├── engine/
+        │   │   ├── AiPhotoEnhancer.kt
+        │   │   ├── AiSceneAnalyzer.kt
+        │   │   ├── CameraExtensionsHelper.kt
         │   │   ├── CameraGalleryHelper.kt
         │   │   ├── ImageCompressor.kt
         │   │   ├── ScanLauncherHelper.kt
@@ -121,38 +123,36 @@ DocScannerMY/
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- FASA 0 (SELESAI - 30 Disember 2026):
-  * Menjana .github/workflows/build-apk.yml dan handoff.txt awal untuk repositori MuzRC/DocScannerMY.
-- FASA 1 (SELESAI - 30 Disember 2026):
-  * Rangka projek asas Android Kotlin + Jetpack Compose, kebergantungan CameraX + ML Kit Document Scanner + ML Kit OCR, AppModels.kt, SettingsStore.kt (BYOK), AppErrorLogger.kt, Theme.kt, AndroidManifest.xml, ikon pelancar, shortcuts.xml, file_paths.xml.
-- FASA 2 (SELESAI - 30 Disember 2026):
-  * ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt (OCR Offline + AI Gemini BYOK), ScanHistoryStore.kt.
-- FASA 3 (SELESAI - 30 Disember 2026):
-  * DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, HistoryScreen.kt, SettingsScreen.kt, kemas kini DocScannerApp.kt dan MainActivity.kt.
-- FASA 4 (SELESAI & DISAHKAN BERJAYA PADA PERANTI - 30 Disember 2026):
-  * Sistem In-App Updater manual penuh (Peraturan 8), audit pra-binaan TextOcrEngine.kt & build-apk.yml. Binaan APK Release pertama berjaya diterbitkan di GitHub Actions dan disahkan berfungsi dengan baik oleh pengguna.
-- FASA 4.1 (DIJANA - 30 Disember 2026):
-  * Menambah QuickTextScanTileService.kt (Quick Settings Tile "Imbas Teks" pada panel atas Android untuk capaian 1 ketik dari WhatsApp atau mana-mana aplikasi).
-  * Menambah sokongan terima kongsi gambar tunggal & berbilang (ACTION_SEND & ACTION_SEND_MULTIPLE untuk image/*) daripada WhatsApp/Galeri terus ke Skrin Hasil & OCR dalam AndroidManifest.xml dan MainActivity.kt.
-  * Menambah sokongan STILL_IMAGE_CAMERA dan mengemas kini strings.xml serta handoff.txt.
+- FASA 0 hingga FASA 4 (SELESAI & DISAHKAN BERJAYA PADA PERANTI - 30 Disember 2026):
+  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, UI penuh 4 skrin, In-App Updater manual (Peraturan 8), dan binaan APK Release GitHub Actions.
+- FASA 4.1 (SELESAI - 30 Disember 2026):
+  * Quick Settings Tile ("Imbas Teks"), terima kongsi gambar tunggal/berbilang dari WhatsApp & Galeri terus ke OCR, dan STILL_IMAGE_CAMERA.
+- FASA 5A (DIJANA - 30 Disember 2026):
+  * Menambah kebergantungan CameraX Extensions 1.4.1 dan ML Kit Image Labeling 17.0.9 dalam app/build.gradle.kts.
+  * Menambah model AI Kamera & Tindakan Pintar (CameraExtensionOption, AiSceneType, AiTextAction) dalam AppModels.kt dan penyimpanan tetapannya dalam SettingsStore.kt.
+  * Membina CameraExtensionsHelper.kt (Auto/HDR/Malam dengan sandaran selamat), AiSceneAnalyzer.kt (analisis langsung 700 ms luar talian untuk auto-kesan teks/dokumen & adegan AI), dan AiPhotoEnhancer.kt (pelarasan warna mengikut adegan AI).
+  * Menambah fungsi tindakan pintar BYOK runSmartTextAction (Terjemah BM/EN, Ringkas, Susun Resit/Jadual) dalam TextOcrEngine.kt serta mengemas kini handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa4_1_Pintasan.zip ke ~/DocScannerMY dan push ke GitHub (branch main) supaya binaan APK baharu dijana dan boleh diuji terus melalui In-App Updater dalam aplikasi.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa5A_EnjinAI.zip ke ~/DocScannerMY dan push ke GitHub (dengan [skip ci]).
+- Menunggu arahan pengguna untuk meneruskan penjanaan Fasa 5B (Integrasi UI AI Kamera, HDR/Malam, Lencana Adegan & Butang Tindakan Pintar BYOK).
 
 [DALAM PERANCANGAN]
-- Ujian In-App Updater daripada versi Fasa 4 ke versi Fasa 4.1 secara langsung dalam aplikasi (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang).
-- Tambah jubin "Imbas Teks" ke panel atas (Edit Quick Settings) dan uji aliran Kongsi Gambar dari WhatsApp -> Imbas Teks (DocScannerMY).
+- FASA 5B: Mengemas kini DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt untuk menyambungkan kesemua 4 ciri AI (suis AI bar atas, pemilih Auto/HDR/Malam, lencana adegan langsung + butang terapung "Dokumen dikesan — Imbas", penambahbaik foto AI automatik, serta bar butang Terjemah/Ringkas/Susun Resit BYOK) dan menerbitkan keluaran APK baharu di GitHub Actions.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4.1 - PINTASAN & KONGSI TERUS)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5A - ENJIN AI KAMERA & BYOK)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/docscannermy/tile/QuickTextScanTileService.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/CameraExtensionsHelper.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/AiSceneAnalyzer.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/AiPhotoEnhancer.kt
 
 [DIUBAH]
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
-- app/src/main/res/values/strings.xml
+- app/build.gradle.kts
+- app/src/main/java/com/muzrc/docscannermy/data/AppModels.kt
+- app/src/main/java/com/muzrc/docscannermy/data/SettingsStore.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/TextOcrEngine.kt
 - handoff.txt
 
 [DIPADAM]

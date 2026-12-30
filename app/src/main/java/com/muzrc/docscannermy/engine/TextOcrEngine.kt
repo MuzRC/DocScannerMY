@@ -8,6 +8,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.muzrc.docscannermy.data.AppErrorLogger
 import com.muzrc.docscannermy.data.ImageFilterMode
+import com.muzrc.docscannermy.data.AiTextAction
 import com.muzrc.docscannermy.data.OcrEngineMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -46,6 +47,17 @@ sealed interface OcrOutcome {
 sealed interface ByokKeyTestResult {
     data class Ok(val modelUsed: String) : ByokKeyTestResult
     data class Error(val message: String) : ByokKeyTestResult
+}
+
+sealed interface AiActionOutcome {
+    data class Success(
+        val action: AiTextAction,
+        val resultText: String,
+        val modelUsed: String,
+        val elapsedMs: Long
+    ) : AiActionOutcome
+
+    data class Failure(val userMessage: String) : AiActionOutcome
 }
 
 /**
@@ -291,6 +303,128 @@ object TextOcrEngine {
             }
         }
         ByokKeyTestResult.Error(lastError)
+    }
+
+    /**
+     * Tindakan AI Pintar BYOK untuk teks hasil imbasan / gambar dokumen:
+     * - Terjemah BM / EN, Ringkaskan Isi Penting, atau Susun Resit / Jadual
+     * - Menggunakan kunci API Google AI Studio milik pengguna sendiri (BYOK)
+     */
+    suspend fun runSmartTextAction(
+        inputText: String,
+        action: AiTextAction,
+        apiKey: String,
+        optionalImage: Bitmap? = null
+    ): AiActionOutcome = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        if (cleanKey.length < 16) {
+            return@withContext AiActionOutcome.Failure(
+                "Kunci API Google AI Studio (BYOK) belum ditetapkan. Masukkan kunci anda dalam Tetapan dahulu."
+            )
+        }
+
+        val cleanText = inputText.trim()
+        if (cleanText.isBlank() && optionalImage == null) {
+            return@withContext AiActionOutcome.Failure(
+                "Tiada teks atau gambar untuk diproses oleh AI."
+            )
+        }
+
+        val startMs = System.currentTimeMillis()
+        val instruction = when (action) {
+            AiTextAction.TERJEMAH_BM -> """
+                Terjemahkan teks dokumen berikut ke dalam Bahasa Melayu Malaysia yang semula jadi, tepat, dan kemas.
+                Kekalkan nombor, tarikh, nama khas, dan susunan baris asal. Jangan tambah pengenalan atau ulasan.
+            """.trimIndent()
+
+            AiTextAction.TERJEMAH_EN -> """
+                Translate the following document text into clear, natural English.
+                Preserve numbers, dates, proper nouns, and the original layout. Do not add introductions or commentary.
+            """.trimIndent()
+
+            AiTextAction.RINGKAS -> """
+                Ringkaskan teks dokumen berikut kepada isi penting sahaja dalam Bahasa Melayu menggunakan bullet point (- ).
+                Pastikan tarikh, amaun, nama penting, atau tindakan utama tidak tertinggal. Terus beri senarai tanpa ayat pengenalan.
+            """.trimIndent()
+
+            AiTextAction.SUSUN_RESIT -> """
+                Susun maklumat resit, invois, atau jadual daripada teks/gambar berikut dalam format kemas Bahasa Melayu:
+                - Kedai / Pihak:
+                - Tarikh & Masa:
+                - No. Rujukan / Resit:
+                - Senarai Item & Harga:
+                - Jumlah Keseluruhan:
+                Jika sesuatu medan tiada, abaikan baris tersebut. Jangan tambah ulasan tambahan.
+            """.trimIndent()
+        }
+
+        val fullPrompt = if (cleanText.isNotBlank()) {
+            "$instruction\n\nTeks dokumen:\n$cleanText"
+        } else {
+            "$instruction\n\nRujuk gambar dokumen yang dilampirkan."
+        }
+
+        val payload = if (optionalImage != null && (cleanText.isBlank() || action == AiTextAction.SUSUN_RESIT)) {
+            buildGenerateContentPayload(fullPrompt, encodeBitmapForOcrAi(optionalImage))
+        } else {
+            buildTextOnlyPayload(fullPrompt)
+        }
+
+        var lastErrorMsg = "Gagal menghubungi Google AI Studio."
+        for (model in MODEL_CHAIN) {
+            when (val httpResult = callGeminiEndpoint(model, cleanKey, payload)) {
+                is HttpCallResult.Ok -> {
+                    val resultText = parsePlainTextResponse(httpResult.body)
+                    val elapsed = System.currentTimeMillis() - startMs
+                    if (!resultText.isNullOrBlank()) {
+                        return@withContext AiActionOutcome.Success(
+                            action = action,
+                            resultText = resultText,
+                            modelUsed = model,
+                            elapsedMs = elapsed
+                        )
+                    } else {
+                        lastErrorMsg = "AI tidak memulangkan hasil yang sah ($model)."
+                        AppErrorLogger.logWarn("AI_ACTION", "Respons kosong daripada $model untuk ${action.name}.")
+                    }
+                }
+                is HttpCallResult.HttpError -> {
+                    val friendly = mapHttpError(httpResult.code, httpResult.errorBody, model)
+                    lastErrorMsg = friendly
+                    AppErrorLogger.logWarn(
+                        "AI_ACTION",
+                        "Model $model gagal untuk ${action.name} (HTTP ${httpResult.code}): ${httpResult.errorBody.take(200)}"
+                    )
+                    if (httpResult.code in listOf(401, 403) ||
+                        httpResult.errorBody.contains("API_KEY_INVALID", ignoreCase = true)
+                    ) {
+                        return@withContext AiActionOutcome.Failure(friendly)
+                    }
+                }
+                is HttpCallResult.NetworkError -> {
+                    lastErrorMsg = "Tiada sambungan internet atau masa tamat semasa menjalankan ${action.shortLabel}."
+                    AppErrorLogger.logError("AI_ACTION", "Ralat rangkaian pada $model.", httpResult.throwable)
+                    return@withContext AiActionOutcome.Failure(lastErrorMsg)
+                }
+            }
+        }
+
+        AiActionOutcome.Failure(lastErrorMsg)
+    }
+
+    private fun buildTextOnlyPayload(prompt: String): String {
+        val contentObj = JSONObject().put(
+            "parts",
+            JSONArray().put(JSONObject().put("text", prompt))
+        )
+        val genConfig = JSONObject().apply {
+            put("temperature", 0.2)
+            put("maxOutputTokens", 4096)
+        }
+        return JSONObject().apply {
+            put("contents", JSONArray().put(contentObj))
+            put("generationConfig", genConfig)
+        }.toString()
     }
 
     private fun formatMlKitText(visionText: Text): Triple<String, Int, Int> {

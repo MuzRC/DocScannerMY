@@ -79,16 +79,18 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Enjin Kamera Biasa (CameraX)
+    // Enjin Kamera Biasa (CameraX + Extensions HDR/Malam/Auto)
     val cameraXVersion = "1.4.1"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
     implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation("androidx.camera:camera-extensions:$cameraXVersion")
 
-    // Enjin Text Scanner Upgrade (ML Kit Document Scanner gaya Snap30 + ML Kit OCR luar talian)
+    // Enjin Text Scanner Upgrade (ML Kit Document Scanner gaya Snap30 + OCR + AI Scene Labeling)
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
 
     // Orientasi EXIF gambar
     implementation("androidx.exifinterface:exifinterface:1.3.7")

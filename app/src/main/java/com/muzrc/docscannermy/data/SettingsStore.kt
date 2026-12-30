@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Storan tetapan setempat (100% private dalam peranti).
- * Menyimpan kunci API Google AI Studio (BYOK) secara setempat tanpa sebarang hardcode dalam APK.
+ * Menyimpan kunci API Google AI Studio (BYOK) dan tetapan AI Kamera secara setempat tanpa hardcode dalam APK.
  */
 class SettingsStore(context: Context) {
 
@@ -33,7 +33,10 @@ class SettingsStore(context: Context) {
             autoSaveToGallery = prefs.getBoolean(KEY_AUTO_SAVE_GALLERY, true),
             autoCopyExtractedText = prefs.getBoolean(KEY_AUTO_COPY_TEXT, false),
             showCameraGrid = prefs.getBoolean(KEY_SHOW_GRID, true),
-            scannerPageLimit = prefs.getInt(KEY_PAGE_LIMIT, 5).coerceIn(1, 20)
+            scannerPageLimit = prefs.getInt(KEY_PAGE_LIMIT, 5).coerceIn(1, 20),
+            aiCameraEnabled = prefs.getBoolean(KEY_AI_CAMERA_ENABLED, true),
+            aiPhotoEnhanceEnabled = prefs.getBoolean(KEY_AI_PHOTO_ENHANCE, true),
+            preferredExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_EXTENSION_MODE, null))
         )
     }
 
@@ -92,6 +95,21 @@ class SettingsStore(context: Context) {
         _settingsFlow.value = readSettings()
     }
 
+    fun setAiCameraEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_CAMERA_ENABLED, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiPhotoEnhanceEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_PHOTO_ENHANCE, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setPreferredExtensionMode(option: CameraExtensionOption) {
+        prefs.edit().putString(KEY_EXTENSION_MODE, option.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
     companion object {
         private const val PREFS_NAME = "docscannermy_settings"
         private const val KEY_THEME = "theme_mode"
@@ -104,5 +122,8 @@ class SettingsStore(context: Context) {
         private const val KEY_AUTO_COPY_TEXT = "auto_copy_text"
         private const val KEY_SHOW_GRID = "show_camera_grid"
         private const val KEY_PAGE_LIMIT = "scanner_page_limit"
+        private const val KEY_AI_CAMERA_ENABLED = "ai_camera_enabled"
+        private const val KEY_AI_PHOTO_ENHANCE = "ai_photo_enhance_enabled"
+        private const val KEY_EXTENSION_MODE = "camera_extension_mode"
     }
 }
