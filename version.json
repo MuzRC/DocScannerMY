@@ -1,11 +1,11 @@
 {
-  "latestVersion": "1.0.14",
-  "versionName": "1.0.14",
-  "versionCode": 14,
-  "fileName": "DocScannerMY-v1.0.14-signed.apk",
+  "latestVersion": "1.0.16",
+  "versionName": "1.0.16",
+  "versionCode": 16,
+  "fileName": "DocScannerMY-v1.0.16-signed.apk",
   "size": 90412999,
-  "sha256": "e9c3f73ca10cc1ba3c84ab9566f21304241780d2214b4902b80c976e569587ac",
+  "sha256": "e64c54e9758e451f144c88368125e31fbe39879fc93f634066d8cd44bb08c10a",
   "updatedAt": "2026-12-30",
-  "releaseNotes": "- Anda kini boleh menetapkan sendiri sama ada mahu menggunakan fungsi baca teks (OCR) atau tidak melalui menu tetapan mengikut keselesaan anda.",
-  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.14/DocScannerMY-v1.0.14-signed.apk"
+  "releaseNotes": "- Ciri kamera swafoto kini lebih canggih dengan sokongan Kepintaran Buatan (AI).\n- Tangkap gambar swafoto lebih cantik walaupun dalam keadaan cahaya malap.\n- Tambahan kesan latar belakang kabur (bokeh) untuk gambar yang lebih estetik.\n- Fungsi pelicin wajah (face retouch) disertakan untuk hasil swafoto yang lebih kemas.",
+  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.16/DocScannerMY-v1.0.16-signed.apk"
 }
