@@ -1,11 +1,11 @@
 {
-  "latestVersion": "1.0.5",
-  "versionName": "1.0.5",
-  "versionCode": 5,
-  "fileName": "DocScannerMY-v1.0.5-signed.apk",
+  "latestVersion": "1.0.7",
+  "versionName": "1.0.7",
+  "versionCode": 7,
+  "fileName": "DocScannerMY-v1.0.7-signed.apk",
   "size": 45433912,
-  "sha256": "c3db21008382c1184a23c80ee3729e220cbca9b31f251558656ff4641a5da56d",
+  "sha256": "3e2a126723eb86587bbfd873a91310d53d69e18b71bcf58314baa53fea9e6ee9",
   "updatedAt": "2026-12-30",
-  "releaseNotes": "- Kini anda boleh mengemas kini aplikasi secara terus dengan lebih mudah melalui ciri kemas kini baharu di dalam aplikasi.\n- Pelbagai penambahbaikan kestabilan untuk pengalaman imbasan dokumen yang lebih lancar.",
-  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.5/DocScannerMY-v1.0.5-signed.apk"
+  "releaseNotes": "- Tambah pintasan pantas pada tetingkap tetapan telefon untuk mula mengimbas teks dengan lebih cepat.\n- Kini anda boleh berkongsi gambar terus ke aplikasi untuk proses pengecaman teks dengan lebih mudah.",
+  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.7/DocScannerMY-v1.0.7-signed.apk"
 }
