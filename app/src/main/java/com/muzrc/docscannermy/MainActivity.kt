@@ -163,7 +163,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Pintasan Quick Settings Tile atau Shortcut Skrin Utama
             LaunchedEffect(pendingQuickScan.value) {
                 if (pendingQuickScan.value) {
                     pendingQuickScan.value = false
@@ -172,7 +171,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Gambar dikongsi masuk daripada WhatsApp atau Galeri terus ke skrin Hasil & OCR
             LaunchedEffect(pendingSharedUris.value) {
                 val incomingUris = pendingSharedUris.value
                 if (incomingUris.isNotEmpty()) {
@@ -245,6 +243,12 @@ class MainActivity : ComponentActivity() {
                             onSelectMode = { viewModel.selectCaptureMode(it) },
                             onCycleFlash = { viewModel.cycleFlashMode() },
                             onToggleGrid = { viewModel.setShowCameraGrid(!settings.showCameraGrid) },
+                            onToggleAiCamera = { viewModel.toggleAiCamera() },
+                            onCycleExtensionMode = { viewModel.cycleSupportedExtensionMode() },
+                            onExtensionResolved = { active, supported ->
+                                viewModel.onCameraExtensionResolved(active, supported)
+                            },
+                            onLiveSceneDetected = { viewModel.onLiveSceneDetected(it) },
                             onToggleFacing = { viewModel.toggleCameraFacing() },
                             onZoomChanged = { viewModel.setZoomRatio(it) },
                             onPhotoCaptured = { viewModel.onRegularPhotoCaptured(it) },
@@ -272,6 +276,9 @@ class MainActivity : ComponentActivity() {
                             onExportPdf = { share -> viewModel.exportEditorToPdf(shareAfter = share) },
                             onShareImage = { viewModel.shareCurrentEditorImage() },
                             onRunOcr = { mode -> viewModel.runOcrOnEditor(forceMode = mode) },
+                            onRunSmartAiAction = { action -> viewModel.runSmartAiAction(action) },
+                            onApplyAiActionResult = { viewModel.applyAiActionResultToEditor() },
+                            onClearAiActionResult = { viewModel.clearAiActionResult() },
                             onUpdateOcrText = { viewModel.updateEditorOcrText(it) },
                             onCopyText = { viewModel.copyText(it) },
                             onShareText = { viewModel.shareText(it) },
@@ -295,6 +302,7 @@ class MainActivity : ComponentActivity() {
                     AppDestination.SETTINGS -> {
                         SettingsScreen(
                             settings = settings,
+                            supportedExtensions = uiState.supportedExtensionModes,
                             isTestingByokKey = uiState.isTestingByokKey,
                             byokTestStatus = uiState.byokTestStatus,
                             byokTestIsSuccess = uiState.byokTestIsSuccess,
@@ -304,6 +312,9 @@ class MainActivity : ComponentActivity() {
                             onTestByokKey = { viewModel.testByokApiKey(it) },
                             onClearByokKey = { viewModel.clearByokApiKey() },
                             onSelectOcrEngine = { viewModel.setOcrEngineMode(it) },
+                            onToggleAiCamera = { viewModel.setAiCameraEnabled(it) },
+                            onToggleAiPhotoEnhance = { viewModel.setAiPhotoEnhanceEnabled(it) },
+                            onSelectExtensionMode = { viewModel.setPreferredExtensionMode(it) },
                             onSelectDefaultMode = { viewModel.setDefaultCaptureMode(it) },
                             onSelectDefaultFilter = { viewModel.setDefaultFilterMode(it) },
                             onSelectQuality = { viewModel.setCompressQuality(it) },

@@ -31,21 +31,22 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 - Konsep Teras (DISAHKAN PENGGUNA):
   * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera + CameraX Extensions HDR/Malam) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
-- Rangka Asas & Storan Tetapan BYOK + AI Kamera (SIAP FASA 1 & DIKEMAS KINI FASA 5A):
-  * AppModels.kt: CaptureMode, ImageFilterMode, CompressQuality, OcrEngineMode, AppThemeMode, CameraExtensionOption (NORMAL, AUTO, HDR, NIGHT), AiSceneType (UMUM, DOKUMEN, MALAM, MAKANAN, LANDSKAP, POTRET), AiTextAction (TERJEMAH_BM, TERJEMAH_EN, RINGKAS, SUSUN_RESIT), AppSettings (termasuk aiCameraEnabled, aiPhotoEnhanceEnabled, preferredExtensionMode, geminiApiKey BYOK).
-  * SettingsStore.kt, AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
+- Rangka Asas & Storan Tetapan BYOK + AI Kamera (SIAP FASA 1 & FASA 5A):
+  * AppModels.kt, SettingsStore.kt, AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
 - Enjin Kamera, Text Scanner Upgrade, AI Kamera & OCR Hibrid BYOK (SIAP FASA 2 & FASA 5A):
   * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
   * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
   * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
-  * CameraExtensionsHelper.kt (FASA 5A): Pembungkus CameraX Extensions (Auto, HDR, Mod Malam / Night) dengan semakan sokongan perkakasan & sandaran automatik selamat ke Normal.
-  * AiSceneAnalyzer.kt (FASA 5A): Penganalisis CameraX ImageAnalysis masa nyata luar talian (ML Kit Text Recognition + ML Kit Image Labeling 17.0.9 + anggaran kecerahan Y-plane, dihadkan setiap 700 ms dengan penstabilan adegan) untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, dan Potret.
-  * AiPhotoEnhancer.kt (FASA 5A): Profil penambahbaik warna native mengikut adegan AI (Makanan, Landskap, Malam, Dokumen) tanpa merosakkan foto Normal/Potret.
-  * TextOcrEngine.kt (FASA 2 + FASA 5A): ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK + fungsi baharu runSmartTextAction (Terjemah BM, Terjemah EN, Ringkas, Susun Resit/Jadual).
+  * CameraExtensionsHelper.kt (Auto, HDR, Mod Malam / Night dengan sandaran selamat ke Normal).
+  * AiSceneAnalyzer.kt (analisis langsung luar talian setiap 700 ms untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, Potret).
+  * AiPhotoEnhancer.kt (pelarasan warna foto automatik mengikut adegan AI).
+  * TextOcrEngine.kt (ML Kit Offline dwi-laluan + AI Gemini BYOK + tindakan pintar Terjemah BM/EN, Ringkas, Susun Resit/Jadual).
   * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
-- ViewModel, Antara Muka Penuh, Pintasan & Kongsi Masuk (SIAP FASA 3, 4 & 4.1; INTEGRASI UI AI DIRANCANG FASA 5B):
-  * QuickTextScanTileService.kt, ACTION_SEND / ACTION_SEND_MULTIPLE dari WhatsApp/Galeri, STILL_IMAGE_CAMERA.
-  * Fasa 5B akan menyambungkan suis AI pada bar atas CameraScreen, pemilih HDR/Malam/Auto, lencana adegan langsung, butang terapung "Dokumen dikesan — Imbas", serta bar tindakan AI BYOK (Terjemah/Ringkas/Susun Resit) pada ScanResultScreen.
+- Integrasi UI Penuh AI Kamera, Pintasan & Tindakan Pintar BYOK (SIAP FASA 3, 4.1 & FASA 5B):
+  * CameraScreen.kt: Suis AI di bar atas, pemilih mod CameraX Extensions (Normal / AI Auto / HDR / Malam) apabila disokong peranti, lencana adegan AI langsung, butang terapung "Dokumen dikesan — Ketik untuk Imbas" bersama pratonton teks, pengikatan selamat ImageAnalysis + Extensions (auto-sandaran tanpa crash).
+  * ScanResultScreen.kt: Kad "Tindakan AI Pintar (BYOK)" dengan cip satu ketik Terjemah BM, Terjemah EN, Ringkas, dan Susun Resit beserta panel hasil (Salin, Ganti Teks, Kongsi, Tutup).
+  * SettingsScreen.kt: Kad "AI Kamera & Mod HDR/Malam" (suis AI Kamera Langsung, Penambahbaik Warna Foto AI, pemilih CameraX Extensions) di samping tetapan BYOK, kamera, tema, In-App Updater, dan Log Ralat.
+  * DocScannerViewModel.kt & MainActivity.kt: Menyambungkan penambahbaikan warna foto AI automatik semasa simpan ke Galeri, tindakan pintar BYOK, Quick Settings Tile ("Imbas Teks"), dan kongsi masuk gambar daripada WhatsApp/Galeri.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
@@ -53,7 +54,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 5A - ENJIN AI LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 5B - LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -127,32 +128,35 @@ DocScannerMY/
   * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, UI penuh 4 skrin, In-App Updater manual (Peraturan 8), dan binaan APK Release GitHub Actions.
 - FASA 4.1 (SELESAI - 30 Disember 2026):
   * Quick Settings Tile ("Imbas Teks"), terima kongsi gambar tunggal/berbilang dari WhatsApp & Galeri terus ke OCR, dan STILL_IMAGE_CAMERA.
-- FASA 5A (DIJANA - 30 Disember 2026):
-  * Menambah kebergantungan CameraX Extensions 1.4.1 dan ML Kit Image Labeling 17.0.9 dalam app/build.gradle.kts.
-  * Menambah model AI Kamera & Tindakan Pintar (CameraExtensionOption, AiSceneType, AiTextAction) dalam AppModels.kt dan penyimpanan tetapannya dalam SettingsStore.kt.
-  * Membina CameraExtensionsHelper.kt (Auto/HDR/Malam dengan sandaran selamat), AiSceneAnalyzer.kt (analisis langsung 700 ms luar talian untuk auto-kesan teks/dokumen & adegan AI), dan AiPhotoEnhancer.kt (pelarasan warna mengikut adegan AI).
-  * Menambah fungsi tindakan pintar BYOK runSmartTextAction (Terjemah BM/EN, Ringkas, Susun Resit/Jadual) dalam TextOcrEngine.kt serta mengemas kini handoff.txt.
+- FASA 5A (SELESAI - 30 Disember 2026):
+  * Kebergantungan CameraX Extensions 1.4.1 & ML Kit Image Labeling 17.0.9, CameraExtensionsHelper.kt, AiSceneAnalyzer.kt, AiPhotoEnhancer.kt, model AI dalam AppModels.kt & SettingsStore.kt, serta runSmartTextAction BYOK dalam TextOcrEngine.kt.
+- FASA 5B (DIJANA - 30 Disember 2026):
+  * Integrasi UI penuh kesemua 4 ciri AI dalam DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt.
+  * Mengemas kini handoff.txt sebagai versi lengkap Fasa 5B.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa5A_EnjinAI.zip ke ~/DocScannerMY dan push ke GitHub (dengan [skip ci]).
-- Menunggu arahan pengguna untuk meneruskan penjanaan Fasa 5B (Integrasi UI AI Kamera, HDR/Malam, Lencana Adegan & Butang Tindakan Pintar BYOK).
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa5B_UI_AI.zip ke ~/DocScannerMY dan push ke GitHub (TANPA [skip ci]) untuk membina keluaran APK AI Kamera baharu.
 
 [DALAM PERANCANGAN]
-- FASA 5B: Mengemas kini DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt untuk menyambungkan kesemua 4 ciri AI (suis AI bar atas, pemilih Auto/HDR/Malam, lencana adegan langsung + butang terapung "Dokumen dikesan — Imbas", penambahbaik foto AI automatik, serta bar butang Terjemah/Ringkas/Susun Resit BYOK) dan menerbitkan keluaran APK baharu di GitHub Actions.
+- Kemas kini terus melalui In-App Updater (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang) selepas binaan Fasa 5B siap di GitHub Actions.
+- Ujian lapangan ciri AI baharu:
+  1. Halakan kamera ke dokumen/resit untuk sahkan butang terapung "Dokumen dikesan — Ketik untuk Imbas".
+  2. Uji lencana adegan AI (Makanan, Landskap, Cahaya Malap) dan penambahbaikan warna foto AI.
+  3. Uji pemilih Mod HDR/Malam (CameraX Extensions) jika perkakasan menyokongnya.
+  4. Uji butang Tindakan AI Pintar BYOK (Terjemah BM/EN, Ringkas, Susun Resit) pada Skrin Hasil.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5A - ENJIN AI KAMERA & BYOK)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5B - INTEGRASI UI AI PENUH)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/docscannermy/engine/CameraExtensionsHelper.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/AiSceneAnalyzer.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/AiPhotoEnhancer.kt
+- Tiada
 
 [DIUBAH]
-- app/build.gradle.kts
-- app/src/main/java/com/muzrc/docscannermy/data/AppModels.kt
-- app/src/main/java/com/muzrc/docscannermy/data/SettingsStore.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/TextOcrEngine.kt
+- app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/ScanResultScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]

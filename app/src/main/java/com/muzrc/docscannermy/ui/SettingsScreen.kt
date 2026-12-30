@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.muzrc.docscannermy.BuildConfig
 import com.muzrc.docscannermy.data.AppSettings
 import com.muzrc.docscannermy.data.AppThemeMode
+import com.muzrc.docscannermy.data.CameraExtensionOption
 import com.muzrc.docscannermy.data.CaptureMode
 import com.muzrc.docscannermy.data.CompressQuality
 import com.muzrc.docscannermy.data.ErrorLogSnapshot
@@ -73,6 +75,7 @@ import com.muzrc.docscannermy.ui.theme.DocScannerColors
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    supportedExtensions: List<CameraExtensionOption>,
     isTestingByokKey: Boolean,
     byokTestStatus: String?,
     byokTestIsSuccess: Boolean,
@@ -82,6 +85,9 @@ fun SettingsScreen(
     onTestByokKey: (String) -> Unit,
     onClearByokKey: () -> Unit,
     onSelectOcrEngine: (OcrEngineMode) -> Unit,
+    onToggleAiCamera: (Boolean) -> Unit,
+    onToggleAiPhotoEnhance: (Boolean) -> Unit,
+    onSelectExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectDefaultMode: (CaptureMode) -> Unit,
     onSelectDefaultFilter: (ImageFilterMode) -> Unit,
     onSelectQuality: (CompressQuality) -> Unit,
@@ -132,7 +138,73 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Kad AI OCR BYOK (Bring Your Own Key)
+            // 1. Kad AI Kamera & CameraX Extensions
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "AI Kamera & Mod HDR/Malam",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    SettingsSwitchRow(
+                        title = "AI Kamera Langsung (Luar Talian)",
+                        subtitle = "Auto-kesan teks/dokumen & adegan (Makanan, Landskap, Malam, Potret) setiap 0.7 saat",
+                        checked = settings.aiCameraEnabled,
+                        onCheckedChange = onToggleAiCamera
+                    )
+                    SettingsSwitchRow(
+                        title = "Penambahbaik Warna Foto AI",
+                        subtitle = "Laraskan warna & kecerahan automatik mengikut adegan apabila menangkap foto",
+                        checked = settings.aiPhotoEnhanceEnabled,
+                        onCheckedChange = onToggleAiPhotoEnhance
+                    )
+
+                    Text(
+                        text = "Mod Sambungan Kamera (CameraX Extensions)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CameraExtensionOption.entries.forEach { option ->
+                            val isSupported = option == CameraExtensionOption.NORMAL || option in supportedExtensions
+                            FilterChip(
+                                selected = settings.preferredExtensionMode == option,
+                                onClick = { onSelectExtensionMode(option) },
+                                label = {
+                                    Text(if (isSupported) option.label else "${option.label} (N/A)")
+                                }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Jika perkakasan telefon tidak membuka mod HDR atau Malam kepada aplikasi luar, kamera akan guna mod Normal secara selamat.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // 2. Kad AI OCR BYOK (Bring Your Own Key)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -157,7 +229,7 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "AI OCR — BYOK (Gemini)",
+                                text = "AI OCR & Pintar — BYOK",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -185,7 +257,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        text = "Masukkan kunci API Google AI Studio anda sendiri (BYOK) untuk meningkatkan ketepatan bacaan teks halus, resit pudar, dan tulisan tangan. Kunci disimpan 100% setempat dalam telefon sahaja.",
+                        text = "Masukkan kunci API Google AI Studio anda sendiri (BYOK) untuk bacaan teks halus/tulisan tangan serta tindakan Terjemah, Ringkas & Susun Resit. Kunci disimpan 100% setempat dalam telefon.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -329,7 +401,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Kad Tetapan Kamera & Text Scanner
+            // 3. Kad Tetapan Kamera & Text Scanner
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -416,7 +488,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Kad Tema Paparan
+            // 4. Kad Tema Paparan
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -446,10 +518,10 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Slot Kemas Kini Manual Aplikasi (Disambung Penuh pada Fasa 4)
+            // 5. Kemas Kini Manual Aplikasi (In-App Updater)
             updaterSection()
 
-            // 5. Kad Diagnostik & Log Ralat
+            // 6. Kad Diagnostik & Log Ralat
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),

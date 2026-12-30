@@ -1,26 +1,32 @@
 package com.muzrc.docscannermy.viewmodel
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.muzrc.docscannermy.DocScannerApp
+import com.muzrc.docscannermy.data.AiSceneType
+import com.muzrc.docscannermy.data.AiTextAction
 import com.muzrc.docscannermy.data.AppErrorLogger
 import com.muzrc.docscannermy.data.AppSettings
 import com.muzrc.docscannermy.data.AppThemeMode
+import com.muzrc.docscannermy.data.CameraExtensionOption
 import com.muzrc.docscannermy.data.CaptureMode
 import com.muzrc.docscannermy.data.CompressQuality
 import com.muzrc.docscannermy.data.ErrorLogSnapshot
 import com.muzrc.docscannermy.data.ImageFilterMode
 import com.muzrc.docscannermy.data.OcrEngineMode
 import com.muzrc.docscannermy.data.ScanSessionItem
+import com.muzrc.docscannermy.engine.AiActionOutcome
+import com.muzrc.docscannermy.engine.AiLiveSceneResult
+import com.muzrc.docscannermy.engine.AiPhotoEnhancer
 import com.muzrc.docscannermy.engine.ByokKeyTestResult
 import com.muzrc.docscannermy.engine.CameraFlashMode
 import com.muzrc.docscannermy.engine.CameraGalleryHelper
 import com.muzrc.docscannermy.engine.ImageCompressor
 import com.muzrc.docscannermy.engine.OcrOutcome
-import android.content.Intent
 import com.muzrc.docscannermy.engine.TextOcrEngine
 import com.muzrc.docscannermy.updater.CachedApkInfo
 import com.muzrc.docscannermy.updater.RemoteUpdateInfo
@@ -67,6 +73,10 @@ data class ActiveScanEditorState(
     val ocrEngineLabel: String = "",
     val ocrMetaSummary: String = "",
     val ocrHintOrError: String? = null,
+    val isRunningAiAction: Boolean = false,
+    val aiActionLabel: String = "",
+    val aiActionResultText: String = "",
+    val aiActionError: String? = null,
     val isSavedToGallery: Boolean = false,
     val savedSessionId: String? = null
 ) {
@@ -83,6 +93,9 @@ data class CameraUiState(
     val zoomRatio: Float = 1f,
     val isCapturing: Boolean = false,
     val isLaunchingScanner: Boolean = false,
+    val liveScene: AiLiveSceneResult = AiLiveSceneResult(),
+    val activeExtensionMode: CameraExtensionOption = CameraExtensionOption.NORMAL,
+    val supportedExtensionModes: List<CameraExtensionOption> = listOf(CameraExtensionOption.NORMAL),
     val lastCapturedUri: Uri? = null,
     val lastCapturedBitmap: Bitmap? = null,
     val editor: ActiveScanEditorState = ActiveScanEditorState(),
@@ -169,7 +182,8 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 useFrontCamera = nextFront,
                 flashMode = if (nextFront) CameraFlashMode.OFF else it.flashMode,
-                zoomRatio = 1f
+                zoomRatio = 1f,
+                liveScene = if (nextFront) AiLiveSceneResult() else it.liveScene
             )
         }
     }
@@ -184,6 +198,37 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setLaunchingScanner(launching: Boolean) {
         _uiState.update { it.copy(isLaunchingScanner = launching) }
+    }
+
+    fun onLiveSceneDetected(result: AiLiveSceneResult) {
+        _uiState.update { it.copy(liveScene = result) }
+    }
+
+    fun clearLiveScene() {
+        _uiState.update { it.copy(liveScene = AiLiveSceneResult()) }
+    }
+
+    fun onCameraExtensionResolved(
+        active: CameraExtensionOption,
+        supported: List<CameraExtensionOption>
+    ) {
+        _uiState.update {
+            it.copy(
+                activeExtensionMode = active,
+                supportedExtensionModes = supported.ifEmpty { listOf(CameraExtensionOption.NORMAL) }
+            )
+        }
+    }
+
+    fun cycleSupportedExtensionMode() {
+        val supported = _uiState.value.supportedExtensionModes
+        if (supported.size <= 1) return
+        val currentIdx = supported.indexOf(_uiState.value.activeExtensionMode).coerceAtLeast(0)
+        val next = supported[(currentIdx + 1) % supported.size]
+        settingsStore.setPreferredExtensionMode(next)
+        viewModelScope.launch {
+            _events.emit(UiEvent.ShowMessage("Mod kamera: ${next.label}"))
+        }
     }
 
     fun refreshLatestGalleryThumbnail() {
@@ -207,10 +252,11 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
 
     /**
      * Dipanggil selepas tangkapan Kamera Biasa (CameraX).
-     * Terus simpan gambar ke Galeri DCIM/DocScannerMY supaya pengalaman sama seperti kamera asal telefon.
+     * Jika AI Kamera & Penambahbaik Warna Foto AI aktif, profil warna adegan AI diterapkan secara automatik.
      */
     fun onRegularPhotoCaptured(tempFile: File) {
-        if (!settingsStore.current.autoSaveToGallery) {
+        val settings = settingsStore.current
+        if (!settings.autoSaveToGallery) {
             loadUrisIntoEditor(
                 uris = listOf(Uri.fromFile(tempFile)),
                 titlePrefix = "Foto Kamera",
@@ -218,17 +264,44 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
             )
             return
         }
+
+        val detectedScene = if (settings.aiCameraEnabled && !_uiState.value.useFrontCamera) {
+            _uiState.value.liveScene.scene
+        } else {
+            AiSceneType.UMUM
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
-                val saveRes = CameraGalleryHelper.saveFileToGallery(
-                    context = app,
-                    sourceFile = tempFile,
-                    filePrefix = "CAM"
-                )
+                val enhancedBytes = if (settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled) {
+                    AiPhotoEnhancer.enhanceCapturedPhotoIfNeeded(
+                        sourceFile = tempFile,
+                        scene = detectedScene,
+                        jpegQuality = 92
+                    ).getOrNull()
+                } else {
+                    null
+                }
+
+                val saveRes = if (enhancedBytes != null) {
+                    CameraGalleryHelper.saveJpegToGallery(
+                        context = app,
+                        jpegBytes = enhancedBytes,
+                        filePrefix = "CAM_AI"
+                    )
+                } else {
+                    CameraGalleryHelper.saveFileToGallery(
+                        context = app,
+                        sourceFile = tempFile,
+                        filePrefix = "CAM"
+                    )
+                }
+
                 saveRes.onSuccess { saved ->
                     val thumb = withContext(Dispatchers.IO) {
-                        ImageCompressor.decodeNormalizedFile(tempFile, maxDimensionPx = 280)
+                        ImageCompressor.decodeNormalizedBitmap(app, saved.uri, maxDimensionPx = 280)
+                            ?: ImageCompressor.decodeNormalizedFile(tempFile, maxDimensionPx = 280)
                     }
                     _uiState.update {
                         it.copy(
@@ -236,7 +309,12 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                             lastCapturedBitmap = thumb
                         )
                     }
-                    _events.emit(UiEvent.ShowMessage("Foto disimpan ke Galeri (DCIM/DocScannerMY)"))
+                    val toastText = if (enhancedBytes != null && detectedScene != AiSceneType.UMUM) {
+                        "Foto AI (${detectedScene.label}) disimpan ke Galeri"
+                    } else {
+                        "Foto disimpan ke Galeri (DCIM/DocScannerMY)"
+                    }
+                    _events.emit(UiEvent.ShowMessage(toastText))
                 }.onFailure { err ->
                     _events.emit(UiEvent.ShowMessage("Gagal simpan foto: ${err.localizedMessage ?: "Ralat storan"}"))
                 }
@@ -247,9 +325,6 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /**
-     * Membuka foto terakhir dari Galeri terus ke skrin Hasil / Text Scanner OCR.
-     */
     fun openLastCapturedForOcr() {
         val uri = _uiState.value.lastCapturedUri
         if (uri == null) {
@@ -265,9 +340,6 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         )
     }
 
-    /**
-     * Dipanggil selepas enjin Text Scanner ML Kit (gaya Snap30) atau Import Galeri selesai.
-     */
     fun loadUrisIntoEditor(
         uris: List<Uri>,
         titlePrefix: String = "Imbasan Teks",
@@ -466,12 +538,6 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /**
-     * Menjalankan pengecaman teks (OCR).
-     * - forceMode = null -> ikut tetapan OcrEngineMode pengguna
-     * - forceMode = OFFLINE_MLKIT -> paksa ML Kit luar talian
-     * - forceMode = AI_BYOK_UTAMA -> paksa naik taraf AI Gemini BYOK
-     */
     fun runOcrOnEditor(forceMode: OcrEngineMode? = null) {
         val editor = _uiState.value.editor
         val targetBitmap = editor.currentPreviewBitmap ?: return
@@ -559,6 +625,88 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Menjalankan tindakan AI Pintar BYOK (Terjemah BM/EN, Ringkas, Susun Resit/Jadual).
+     */
+    fun runSmartAiAction(action: AiTextAction) {
+        val editor = _uiState.value.editor
+        val settings = settingsStore.current
+        if (!settings.hasByokApiKey) {
+            viewModelScope.launch {
+                _events.emit(
+                    UiEvent.ShowMessage("Tetapkan kunci API Google AI Studio (BYOK) dalam Tetapan untuk guna ${action.shortLabel}.")
+                )
+            }
+            return
+        }
+        if (editor.isRunningAiAction) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    editor = it.editor.copy(
+                        isRunningAiAction = true,
+                        aiActionError = null
+                    )
+                )
+            }
+
+            when (
+                val outcome = TextOcrEngine.runSmartTextAction(
+                    inputText = editor.ocrText,
+                    action = action,
+                    apiKey = settings.geminiApiKey,
+                    optionalImage = editor.currentPreviewBitmap
+                )
+            ) {
+                is AiActionOutcome.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            editor = it.editor.copy(
+                                isRunningAiAction = false,
+                                aiActionLabel = "${action.label} • ${outcome.modelUsed} (${outcome.elapsedMs} ms)",
+                                aiActionResultText = outcome.resultText,
+                                aiActionError = null
+                            )
+                        )
+                    }
+                }
+                is AiActionOutcome.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            editor = it.editor.copy(
+                                isRunningAiAction = false,
+                                aiActionError = outcome.userMessage
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun applyAiActionResultToEditor() {
+        val resultText = _uiState.value.editor.aiActionResultText.trim()
+        if (resultText.isBlank()) return
+        updateEditorOcrText(resultText)
+        clearAiActionResult()
+        viewModelScope.launch {
+            _events.emit(UiEvent.ShowMessage("Hasil AI digantikan ke ruangan teks utama."))
+        }
+    }
+
+    fun clearAiActionResult() {
+        _uiState.update {
+            it.copy(
+                editor = it.editor.copy(
+                    aiActionLabel = "",
+                    aiActionResultText = "",
+                    aiActionError = null
+                )
+            )
         }
     }
 
@@ -732,7 +880,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    // --- Tetapan & BYOK ---
+    // --- Tetapan, AI Kamera & BYOK ---
 
     fun setThemeMode(mode: AppThemeMode) = settingsStore.setThemeMode(mode)
     fun setDefaultCaptureMode(mode: CaptureMode) = settingsStore.setDefaultCaptureMode(mode)
@@ -743,6 +891,25 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
     fun setAutoCopyExtractedText(enabled: Boolean) = settingsStore.setAutoCopyExtractedText(enabled)
     fun setShowCameraGrid(enabled: Boolean) = settingsStore.setShowCameraGrid(enabled)
     fun setScannerPageLimit(limit: Int) = settingsStore.setScannerPageLimit(limit)
+    fun setAiPhotoEnhanceEnabled(enabled: Boolean) = settingsStore.setAiPhotoEnhanceEnabled(enabled)
+    fun setPreferredExtensionMode(option: CameraExtensionOption) = settingsStore.setPreferredExtensionMode(option)
+
+    fun setAiCameraEnabled(enabled: Boolean) {
+        settingsStore.setAiCameraEnabled(enabled)
+        if (!enabled) {
+            clearLiveScene()
+        }
+    }
+
+    fun toggleAiCamera() {
+        val next = !settingsStore.current.aiCameraEnabled
+        setAiCameraEnabled(next)
+        viewModelScope.launch {
+            _events.emit(
+                UiEvent.ShowMessage(if (next) "AI Kamera diaktifkan." else "AI Kamera dimatikan.")
+            )
+        }
+    }
 
     fun saveByokApiKey(key: String) {
         settingsStore.setGeminiApiKey(key)

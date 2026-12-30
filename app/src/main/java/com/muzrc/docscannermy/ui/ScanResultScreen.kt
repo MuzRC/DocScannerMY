@@ -25,13 +25,18 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Summarize
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,6 +63,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.muzrc.docscannermy.data.AiTextAction
 import com.muzrc.docscannermy.data.AppSettings
 import com.muzrc.docscannermy.data.FormatUtils
 import com.muzrc.docscannermy.data.ImageFilterMode
@@ -77,6 +84,9 @@ fun ScanResultScreen(
     onExportPdf: (Boolean) -> Unit,
     onShareImage: () -> Unit,
     onRunOcr: (OcrEngineMode?) -> Unit,
+    onRunSmartAiAction: (AiTextAction) -> Unit,
+    onApplyAiActionResult: () -> Unit,
+    onClearAiActionResult: () -> Unit,
     onUpdateOcrText: (String) -> Unit,
     onCopyText: (String) -> Unit,
     onShareText: (String) -> Unit,
@@ -126,7 +136,7 @@ fun ScanResultScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Pratonton Imej Dokumen + Kawalan Halaman & Putar
+            // 1. Pratonton Imej Dokumen + Kawalan Halaman & Putar
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -162,7 +172,6 @@ fun ScanResultScreen(
                             }
                         }
 
-                        // Butang putar 90 darjah
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = Color.Black.copy(alpha = 0.65f),
@@ -190,7 +199,6 @@ fun ScanResultScreen(
                             }
                         }
 
-                        // Navigasi halaman jika berbilang muka surat
                         if (editor.pageCount > 1) {
                             Row(
                                 modifier = Modifier
@@ -227,7 +235,6 @@ fun ScanResultScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Pilihan 4 Penapis Dokumen
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -245,7 +252,6 @@ fun ScanResultScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Butang Simpan Galeri & Eksport PDF
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -294,7 +300,7 @@ fun ScanResultScreen(
                 }
             }
 
-            // Kad Pengecaman Teks (OCR Luar Talian + Naik Taraf AI BYOK)
+            // 2. Kad Pengecaman Teks (OCR Luar Talian + Naik Taraf AI BYOK)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -334,7 +340,6 @@ fun ScanResultScreen(
                         }
                     }
 
-                    // Butang Enjin OCR (Offline & Naik Taraf AI BYOK)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -386,7 +391,7 @@ fun ScanResultScreen(
                         onValueChange = onUpdateOcrText,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 150.dp, max = 340.dp),
+                            .heightIn(min = 150.dp, max = 320.dp),
                         placeholder = {
                             Text("Teks hasil imbasan akan dipaparkan di sini. Anda boleh sunting terus sebelum menyalin.")
                         },
@@ -414,6 +419,163 @@ fun ScanResultScreen(
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Kongsi Teks")
+                        }
+                    }
+                }
+            }
+
+            // 3. Kad Tindakan AI Pintar (BYOK): Terjemah BM/EN, Ringkas & Susun Resit/Jadual
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Tindakan AI Pintar (BYOK)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (editor.isRunningAiAction) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else if (!settings.hasByokApiKey) {
+                            TextButton(onClick = onOpenSettingsForByok) {
+                                Text("Set Kunci")
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AiTextAction.entries.forEach { action ->
+                            AssistChip(
+                                onClick = {
+                                    if (settings.hasByokApiKey) {
+                                        onRunSmartAiAction(action)
+                                    } else {
+                                        onOpenSettingsForByok()
+                                    }
+                                },
+                                enabled = !editor.isRunningAiAction && (editor.ocrText.isNotBlank() || editor.currentPreviewBitmap != null),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = when (action) {
+                                            AiTextAction.TERJEMAH_BM, AiTextAction.TERJEMAH_EN -> Icons.Rounded.Translate
+                                            AiTextAction.RINGKAS -> Icons.Rounded.Summarize
+                                            AiTextAction.SUSUN_RESIT -> Icons.Rounded.ReceiptLong
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(action.shortLabel) }
+                            )
+                        }
+                    }
+
+                    editor.aiActionError?.let { err ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DocScannerColors.AmberWarn.copy(alpha = 0.16f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    if (editor.aiActionResultText.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = editor.aiActionLabel.ifBlank { "Hasil AI" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = onClearAiActionResult,
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Tutup",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = editor.aiActionResultText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = { onCopyText(editor.aiActionResultText) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Salin", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onApplyAiActionResult,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Ganti Teks", maxLines = 1)
+                                    }
+                                    IconButton(onClick = { onShareText(editor.aiActionResultText) }) {
+                                        Icon(Icons.Rounded.Share, contentDescription = "Kongsi Hasil AI")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
