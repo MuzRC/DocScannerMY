@@ -5,7 +5,7 @@ Pencipta      : Musa Bin Sarudin (MuzRC)
 Repositori    : https://github.com/MuzRC/DocScannerMY
 Pakej         : com.muzrc.docscannermy
 Platform      : Android (Kotlin + Jetpack Compose)
-Sasaran Khas  : Aplikasi Kamera Harian AI Pintar Offline (Wajah Sebenar + QR/Kod Bar Langsung + Auto-AWB/Shadow Lift + Zum HD + Bokeh/Wajah Halus/HDR/Malam) dengan Naik Taraf Text Scanner & Pilihan Baca Teks (OCR)
+Sasaran Khas  : Aplikasi Kamera Harian AI Luar Talian Penuh (Potret Bokeh AI & Latar Putih + Mod Malam Multi-Bingkai + Buang Bayang Dokumen + Terjemahan Offline + Penjejak Wajah & Objek + QR Langsung + Auto-AWB/Zum HD) dengan Naik Taraf Text Scanner
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Bahasa Melayu
@@ -29,32 +29,22 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
 ------------------------------------------------------------
 - Konsep Teras (DISAHKAN PENGGUNA):
-  * Aplikasi kamera harian AI pintar 100% luar talian (Depan & Belakang: Pengesan Wajah Sebenar, Auto-Fokus Wajah, Smile Shutter, Pengimbas QR & Kod Bar Langsung, Pengawal Kualiti/Cahaya Aktif, Auto-AWB & Shadow Lift, Zum HD, CameraX Extensions HDR/Malam/Bokeh/Wajah Halus) yang dilengkapi mod "Text Scanner Upgrade" gaya Snap30.
-  * Fungsi Baca Teks (OCR) & Tindakan AI Pintar (BYOK) boleh ditogol di Tetapan (lalai dimatikan supaya imbasan dokumen kekal bersih & pantas).
+  * Aplikasi kamera harian AI 100% luar talian (saiz APK tidak dihadkan demi keupayaan AI maksimum) yang dilengkapi mod "Text Scanner Upgrade" gaya Snap30 serta opsyen OCR & AI BYOK di Tetapan.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
-- Kebergantungan Utama (app/build.gradle.kts — DIKEMAS KINI FASA 5.4):
+- Kebergantungan Utama (app/build.gradle.kts — DIKEMAS KINI FASA 6A):
   * CameraX 1.4.1 (core, camera2, lifecycle, view, extensions).
-  * ML Kit Document Scanner 16.0.0, Text Recognition 16.0.1, Image Labeling 17.0.9, Face Detection 16.1.7 (FASA 5.4), Barcode Scanning 17.3.0 (FASA 5.4).
-- Rangka Asas & Storan Tetapan (FASA 1, 5A, 5.2, 5.3 & FASA 5.4):
-  * AppModels.kt & SettingsStore.kt: Menyimpan tetapan kamera depan/belakang (CameraExtensionOption termasuk BOKEH & FACE_RETOUCH), AiQualityAlert (NONE, KABUR, SILAU, GELAP), serta togol AI baharu (aiQrScanEnabled, aiFaceAutoFocusEnabled, aiSmileShutterEnabled, aiQualityGuardEnabled), pilihan OCR (textOcrEnabled, autoRunOcrAfterScan), kunci API BYOK (tanpa hardcode), dan Dwi-Tema.
-- Enjin AI Kamera Pintar, Kualiti Zum & OCR Hibrid BYOK (FASA 2, 5A, 5.1, 5.3 & FASA 5.4):
-  * AiSceneAnalyzer.kt (FASA 5.4):
-    - ML Kit Face Detection sebenar (bounding box ternormal, penjejak wajah depan/belakang, kebarangkalian senyum >= 0.78 dengan 2-frame streak, pengesanan mata tertutup < 0.25).
-    - Pembaikan mutlak pepijat adegan: Potret HANYA tercetus apabila wajah sebenar dikesan; pengelasan label Makanan/Landskap/Dokumen/Malam menggunakan padanan perkataan penuh (whole-word) — menghapuskan pepijat "chair -> hair -> Potret", "textile -> text", "seat -> sea".
-    - ML Kit Barcode Scanning langsung pada kamera belakang (QR Pautan, QR Wi-Fi, Telefon, E-mel, Kod Bar Produk, Teks).
-    - Pengawal Kualiti & Cahaya Aktif pada Y-plane: skor ketajaman (amaran Kabur), nisbah silau highlight (amaran Silau), dan purata luma (amaran Gelap).
-  * AiPhotoEnhancer.kt (FASA 5.4):
-    - Imbangan Putih Automatik teredam (dampened Gray-World AWB) + Angkat Bayang Gelap adaptif dengan perlindungan kawasan terang (Highlight Protection) menerusi jadual LUT 256-entri baris demi baris (jimat RAM).
-    - Profil warna mengikut adegan AI, profil swafoto lembut kamera depan, serta penajaman tepi zum HD (>= 1.45x, 4096 px & JPEG 95%).
-  * CameraExtensionsHelper.kt, ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt, ScanHistoryStore.kt.
-- Integrasi UI Penuh (FASA 3, 4.1, 5B, 5.1, 5.2, 5.3 & FASA 5.4):
-  * CameraScreen.kt (FASA 5.4):
-    - Bingkai penjejak wajah lembut pada pratonton (teal normal, ambar jika mata tertutup, zamrud jika senyum) + Auto-Fokus tepat pada koordinat wajah secara automatik.
-    - Auto-Laras Cahaya (AI Auto-EV Assist) tanpa mengganggu kawalan manual pengguna.
-    - Auto-Tangkap Bila Senyum (Smile Shutter) dengan jeda selamat 3.5 saat.
-    - Kad terapung interaktif Pengimbas QR & Kod Bar Langsung (butang Buka pautan, Salin teks/kata laluan Wi-Fi, dan Tutup).
-    - Pil amaran kualiti (Mata tertutup / Kabur / Silau / Gelap) serta lencana adegan/wajah tepat.
-  * SettingsScreen.kt, DocScannerViewModel.kt & MainActivity.kt: 4 togol kawalan AI baharu dalam kad "AI Kamera Depan & Belakang" serta tindakan buka/salin QR.
+  * ML Kit Document Scanner 16.0.0, Text Recognition 16.0.1, Image Labeling 17.0.9, Face Detection 16.1.7, Barcode Scanning 17.3.0, Object Detection 17.0.2 (FASA 6A), Selfie Segmentation 16.0.0-beta6 (FASA 6A), Language ID 17.0.6 (FASA 6A), On-Device Translate 17.0.3 (FASA 6A).
+- Enjin AI Luar Talian Lanjutan (SIAP FASA 6A):
+  * AiPortraitBokehEngine.kt (FASA 6A): ML Kit Selfie Segmentation untuk kesan Potret Bokeh AI perisian (berfungsi pada semua telefon depan & belakang walaupun CameraX Bokeh = N/A) dan Buang Latar Putih bersih (untuk gambar pasport/profil/produk).
+  * DocumentShadowRemover.kt (FASA 6A): Pembuang bayang tangan/telefon pada dokumen kertas menggunakan normalisasi pencahayaan latar 2D (0 KB pustaka tambahan, mengekalkan warna cop & dakwat, boleh digabungkan dengan mana-mana penapis dokumen).
+  * OfflineTranslatorEngine.kt (FASA 6A): Terjemahan dokumen 100% offline (BM <-> Inggeris + auto-kesan bahasa sumber melalui ML Kit Language ID & Translate tanpa kunci API BYOK).
+  * SoftwareNightStacker.kt (FASA 6A): Penggabung 3 bingkai tangkapan pantas (Mod Malam Multi-Bingkai Perisian) dengan penjajaran patch kasar-ke-halus, penolakan bayang hantu (anti-ghosting), dan keluk cahaya malam untuk mengurangkan hingar dalam gelap.
+  * AiSceneAnalyzer.kt (FASA 5.4 + FASA 6A): Pengesan Wajah Sebenar + Auto-Fokus Wajah + Amaran Mata Tertutup + Smile Shutter + QR/Kod Bar Langsung + Penjejak Objek Bergerak (ML Kit Object Detection STREAM_MODE) + Padanan Adegan Whole-Word + Pengawal Kualiti/Silau/Kabur.
+  * AiPhotoEnhancer.kt, CameraExtensionsHelper.kt, ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt, ScanHistoryStore.kt.
+- Storan Tetapan & Model (FASA 1, 5A, 5.2, 5.3, 5.4 & FASA 6A):
+  * AppModels.kt & SettingsStore.kt: Menambah OfflineTranslateTarget (BM, EN) serta 4 togol baharu (aiSoftwareBokehEnabled, aiSoftwareNightStackEnabled, aiObjectTrackingEnabled, autoRemoveDocShadow).
+- Integrasi UI Penuh Fasa 6A (DIRANCANG FASA 6B):
+  * Menyambungkan kesemua 5 enjin AI offline Fasa 6A ke DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
@@ -62,7 +52,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 5.4 - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 6A - ENJIN AI OFFLINE LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -89,11 +79,15 @@ DocScannerMY/
         │   │   └── SettingsStore.kt
         │   ├── engine/
         │   │   ├── AiPhotoEnhancer.kt
+        │   │   ├── AiPortraitBokehEngine.kt
         │   │   ├── AiSceneAnalyzer.kt
         │   │   ├── CameraExtensionsHelper.kt
         │   │   ├── CameraGalleryHelper.kt
+        │   │   ├── DocumentShadowRemover.kt
         │   │   ├── ImageCompressor.kt
+        │   │   ├── OfflineTranslatorEngine.kt
         │   │   ├── ScanLauncherHelper.kt
+        │   │   ├── SoftwareNightStacker.kt
         │   │   └── TextOcrEngine.kt
         │   ├── tile/
         │   │   └── QuickTextScanTileService.kt
@@ -132,41 +126,34 @@ DocScannerMY/
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- FASA 0 hingga FASA 5.3 (SELESAI & DISAHKAN BERJAYA - 30 Disember 2026):
-  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, AI kamera depan & belakang (HDR/Malam/Bokeh/Wajah Halus), naik taraf kualiti zum HD, serta pilihan Baca Teks (OCR) di Tetapan.
-- FASA 5.4 (DIJANA - 30 Disember 2026):
-  * Menambah pengesan wajah sebenar (ML Kit Face Detection 16.1.7) dengan bingkai penjejak wajah, auto-fokus muka, amaran mata tertutup, dan Auto-Tangkap Senyum (Smile Shutter).
-  * Membaiki pepijat salah kesan adegan (Potret hanya tercetus bila wajah sebenar wujud; padanan whole-word bagi Dokumen/Makanan/Landskap/Malam).
-  * Menambah pengimbas QR & Kod Bar langsung (ML Kit Barcode Scanning 17.3.0) dengan kad terapung Buka/Salin/Tutup (Pautan, Wi-Fi, Telefon, E-mel, Kod Produk).
-  * Menambah AI Pengawal Kualiti & Cahaya Aktif (amaran Kabur/Silau/Gelap, Auto-EV Assist, dan Auto White Balance + Adaptive Shadow Lift LUT dalam AiPhotoEnhancer.kt).
+- FASA 0 hingga FASA 5.4 (SELESAI & DISAHKAN BERJAYA - 30 Disember 2026):
+  * Rangka asas, kamera harian & Text Scanner gaya Snap30, OCR Hibrid BYOK boleh togol, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, AI depan & belakang (HDR/Malam/Bokeh/Wajah Halus), Zum HD, Pengesan Wajah Sebenar + Smile Shutter, QR Langsung, Baiki Adegan Whole-Word, Auto-EV & Auto-AWB/Shadow Lift.
+- FASA 6A (DIJANA - 30 Disember 2026):
+  * Menambah kebergantungan ML Kit Object Detection 17.0.2, Selfie Segmentation 16.0.0-beta6, Language ID 17.0.6, dan Translate 17.0.3 dalam app/build.gradle.kts.
+  * Membina 4 enjin AI luar talian baharu: AiPortraitBokehEngine.kt (Bokeh AI Perisian + Buang Latar Putih), DocumentShadowRemover.kt (Buang Bayang Dokumen), OfflineTranslatorEngine.kt (Terjemah Offline BM <-> EN tanpa BYOK), dan SoftwareNightStacker.kt (Mod Malam Multi-Bingkai 3-frame stacking).
+  * Menaik taraf AiSceneAnalyzer.kt dengan Penjejak Objek Bergerak (Object Detection STREAM_MODE) serta mengemas kini AppModels.kt, SettingsStore.kt, dan handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa5_4_AIPintar.zip ke ~/DocScannerMY dan push ke GitHub (branch main) untuk membina keluaran APK Fasa 5.4.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa6A_EnjinAIOffline.zip ke ~/DocScannerMY dan push ke GitHub (dengan [skip ci]).
+- Menunggu arahan pengguna untuk meneruskan penjanaan Fasa 6B (Integrasi UI Penuh & Binaan Release APK).
 
 [DALAM PERANCANGAN]
-- Ujian lapangan Fasa 5.4:
-  1. Halakan kamera ke ruang tamu/kerusi untuk sahkan tiada lagi salah kesan "AI • Potret".
-  2. Halakan ke wajah (depan/belakang) untuk uji bingkai penjejak, auto-fokus muka, amaran mata tertutup, dan Smile Shutter (jika diaktifkan di Tetapan).
-  3. Halakan kamera ke kod QR/kod bar untuk uji kad terapung Buka/Salin.
-  4. Uji hasil foto ruang malap/lampu kalimantang untuk lihat kesan Auto-AWB & angkat bayang gelap.
-- Kemas kini pilihan seterusnya apabila diperlukan: mod "Tanya AI (Lens Mini BYOK)" terus daripada kamera, dan/atau kemaskan UI kad UpdaterCard.kt.
+- FASA 6B: Mengemas kini DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt untuk menyambungkan kesemua 5 ciri AI offline baharu (togol Bokeh AI Perisian & Mod Malam Multi-Bingkai pada kamera, bingkai Penjejak Objek + Auto-Fokus Objek, butang Buang Bayang + Bokeh AI + Latar Putih pada Skrin Hasil, serta butang Terjemah Offline BM/EN tanpa BYOK) dan membina Release APK baharu di GitHub Actions.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5.4 - AI PINTAR OFFLINE)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 6A - ENJIN AI OFFLINE LANJUTAN)
 ------------------------------------------------------------
 [DITAMBAH]
-- Tiada
+- app/src/main/java/com/muzrc/docscannermy/engine/AiPortraitBokehEngine.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/DocumentShadowRemover.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/OfflineTranslatorEngine.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/SoftwareNightStacker.kt
 
 [DIUBAH]
 - app/build.gradle.kts
 - app/src/main/java/com/muzrc/docscannermy/data/AppModels.kt
 - app/src/main/java/com/muzrc/docscannermy/data/SettingsStore.kt
 - app/src/main/java/com/muzrc/docscannermy/engine/AiSceneAnalyzer.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/AiPhotoEnhancer.kt
-- app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]

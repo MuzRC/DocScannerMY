@@ -17,6 +17,9 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.label.ImageLabel
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.objects.DetectedObject
+import com.google.mlkit.vision.objects.ObjectDetection
+import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -46,6 +49,17 @@ data class DetectedQrInfo(
     val isWifi: Boolean = false
 )
 
+data class DetectedObjectBox(
+    val trackingId: Int?,
+    val label: String,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val centerX: Float,
+    val centerY: Float
+)
+
 data class AiLiveSceneResult(
     val scene: AiSceneType = AiSceneType.UMUM,
     val confidence: Float = 0f,
@@ -58,6 +72,7 @@ data class AiLiveSceneResult(
     val primaryFace: DetectedFaceBox? = null,
     val anyEyesClosed: Boolean = false,
     val smileTriggerReady: Boolean = false,
+    val primaryObject: DetectedObjectBox? = null,
     val detectedQr: DetectedQrInfo? = null,
     val qualityAlert: AiQualityAlert = AiQualityAlert.NONE,
     val sharpnessScore: Int = 100,
@@ -84,6 +99,7 @@ class AiSceneAnalyzer(
     private val isFrontCamera: () -> Boolean = { false },
     private val isQrScanEnabled: () -> Boolean = { true },
     private val isQualityGuardEnabled: () -> Boolean = { true },
+    private val isObjectTrackingEnabled: () -> Boolean = { true },
     private val onResult: (AiLiveSceneResult) -> Unit
 ) : ImageAnalysis.Analyzer {
 
@@ -130,6 +146,14 @@ class AiSceneAnalyzer(
             .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
             .build()
         BarcodeScanning.getClient(opts)
+    }
+
+    private val objectDetector by lazy {
+        val opts = ObjectDetectorOptions.Builder()
+            .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
+            .enableClassification()
+            .build()
+        ObjectDetection.getClient(opts)
     }
 
     @OptIn(ExperimentalGetImage::class)
@@ -181,12 +205,18 @@ class AiSceneAnalyzer(
         } else {
             null
         }
+        val objectTask: Task<List<DetectedObject>>? = if (!frontNow && isObjectTrackingEnabled()) {
+            objectDetector.process(inputImage)
+        } else {
+            null
+        }
 
         val allTasks = buildList<Task<*>> {
             add(faceTask)
             add(labelTask)
             if (textTask != null) add(textTask)
             if (qrTask != null) add(qrTask)
+            if (objectTask != null) add(objectTask)
         }
 
         Tasks.whenAllComplete(allTasks)
@@ -197,6 +227,7 @@ class AiSceneAnalyzer(
                         val labels = if (labelTask.isSuccessful) labelTask.result.orEmpty() else emptyList()
                         val visionText = if (textTask != null && textTask.isSuccessful) textTask.result else null
                         val barcodes = if (qrTask != null && qrTask.isSuccessful) qrTask.result.orEmpty() else emptyList()
+                        val objects = if (objectTask != null && objectTask.isSuccessful) objectTask.result.orEmpty() else emptyList()
 
                         val evaluated = evaluateFrame(
                             isFront = frontNow,
@@ -206,6 +237,7 @@ class AiSceneAnalyzer(
                             labels = labels,
                             visionText = visionText,
                             barcodes = barcodes,
+                            objects = objects,
                             metrics = metrics
                         )
                         onResult(evaluated)
@@ -225,6 +257,7 @@ class AiSceneAnalyzer(
             runCatching { imageLabeler.close() }
             runCatching { faceDetector.close() }
             runCatching { barcodeScanner.close() }
+            runCatching { objectDetector.close() }
         }
     }
 
@@ -246,10 +279,16 @@ class AiSceneAnalyzer(
         labels: List<ImageLabel>,
         visionText: Text?,
         barcodes: List<Barcode>,
+        objects: List<DetectedObject>,
         metrics: FrameLightMetrics
     ): AiLiveSceneResult {
         val faceInfo = extractFaceInfo(faces, rotatedWidth, rotatedHeight, isFront)
         val qrInfo = if (!isFront) extractPrimaryQr(barcodes) else null
+        val primaryObject = if (!isFront && faceInfo.count == 0) {
+            extractPrimaryObject(objects, rotatedWidth, rotatedHeight)
+        } else {
+            null
+        }
 
         val lines = visionText?.textBlocks
             ?.flatMap { it.lines }
@@ -313,6 +352,7 @@ class AiSceneAnalyzer(
             primaryFace = faceInfo.primary,
             anyEyesClosed = faceInfo.anyEyesClosed,
             smileTriggerReady = faceInfo.smileTriggerReady,
+            primaryObject = primaryObject,
             detectedQr = qrInfo,
             qualityAlert = qualityAlert,
             sharpnessScore = metrics.sharpnessScore,
@@ -384,6 +424,49 @@ class AiSceneAnalyzer(
             ),
             anyEyesClosed = anyClosed,
             smileTriggerReady = smileStreak >= 2
+        )
+    }
+
+    private fun extractPrimaryObject(
+        objects: List<DetectedObject>,
+        imgW: Int,
+        imgH: Int
+    ): DetectedObjectBox? {
+        if (objects.isEmpty()) return null
+        val imgArea = (imgW.toFloat() * imgH.toFloat()).coerceAtLeast(1f)
+        val candidate = objects
+            .filter { obj ->
+                val areaRatio = (obj.boundingBox.width().toFloat() * obj.boundingBox.height().toFloat()) / imgArea
+                areaRatio in 0.04f..0.72f
+            }
+            .maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+            ?: return null
+
+        val box = candidate.boundingBox
+        val left = (box.left.toFloat() / imgW.toFloat()).coerceIn(0f, 1f)
+        val top = (box.top.toFloat() / imgH.toFloat()).coerceIn(0f, 1f)
+        val right = (box.right.toFloat() / imgW.toFloat()).coerceIn(0f, 1f)
+        val bottom = (box.bottom.toFloat() / imgH.toFloat()).coerceIn(0f, 1f)
+
+        val rawLabel = candidate.labels.maxByOrNull { it.confidence }?.text.orEmpty()
+        val bmLabel = when (rawLabel.lowercase()) {
+            "fashion good" -> "Barangan"
+            "food" -> "Makanan"
+            "home good" -> "Objek"
+            "place" -> "Lokasi"
+            "plant" -> "Tumbuhan"
+            else -> if (rawLabel.isBlank()) "Objek" else rawLabel
+        }
+
+        return DetectedObjectBox(
+            trackingId = candidate.trackingId,
+            label = bmLabel,
+            left = left,
+            top = top,
+            right = right,
+            bottom = bottom,
+            centerX = ((left + right) / 2f).coerceIn(0.05f, 0.95f),
+            centerY = ((top + bottom) / 2f).coerceIn(0.05f, 0.95f)
         )
     }
 

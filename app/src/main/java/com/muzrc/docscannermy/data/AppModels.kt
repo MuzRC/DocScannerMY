@@ -128,6 +128,11 @@ enum class AiTextAction(val label: String, val shortLabel: String) {
     SUSUN_RESIT("Susun Resit / Jadual", "Susun Resit");
 }
 
+enum class OfflineTranslateTarget(val label: String, val shortLabel: String) {
+    BM("Terjemah Offline ke BM", "Offline -> BM"),
+    EN("Terjemah Offline ke Inggeris", "Offline -> EN")
+}
+
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.GELAP,
     val defaultCaptureMode: CaptureMode = CaptureMode.CAMERA,
@@ -147,6 +152,10 @@ data class AppSettings(
     val aiFaceAutoFocusEnabled: Boolean = true,
     val aiSmileShutterEnabled: Boolean = false,
     val aiQualityGuardEnabled: Boolean = true,
+    val aiSoftwareBokehEnabled: Boolean = false,
+    val aiSoftwareNightStackEnabled: Boolean = false,
+    val aiObjectTrackingEnabled: Boolean = true,
+    val autoRemoveDocShadow: Boolean = false,
     val preferredExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO,
     val preferredFrontExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO
 ) {

@@ -87,12 +87,16 @@ dependencies {
     implementation("androidx.camera:camera-view:$cameraXVersion")
     implementation("androidx.camera:camera-extensions:$cameraXVersion")
 
-    // Enjin Text Scanner Upgrade & AI Pintar Offline (Document Scanner + OCR + Scene + Face + QR/Barcode)
+    // Enjin Text Scanner Upgrade & AI Pintar Offline Penuh (Document Scanner + OCR + Scene + Face + QR + Object + Bokeh + Translate)
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.mlkit:object-detection:17.0.2")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.mlkit:translate:17.0.3")
 
     // Orientasi EXIF gambar
     implementation("androidx.exifinterface:exifinterface:1.3.7")

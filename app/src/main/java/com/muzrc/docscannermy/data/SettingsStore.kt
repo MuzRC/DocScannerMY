@@ -42,6 +42,10 @@ class SettingsStore(context: Context) {
             aiFaceAutoFocusEnabled = prefs.getBoolean(KEY_AI_FACE_AF, true),
             aiSmileShutterEnabled = prefs.getBoolean(KEY_AI_SMILE_SHUTTER, false),
             aiQualityGuardEnabled = prefs.getBoolean(KEY_AI_QUALITY_GUARD, true),
+            aiSoftwareBokehEnabled = prefs.getBoolean(KEY_AI_SW_BOKEH, false),
+            aiSoftwareNightStackEnabled = prefs.getBoolean(KEY_AI_SW_NIGHT_STACK, false),
+            aiObjectTrackingEnabled = prefs.getBoolean(KEY_AI_OBJECT_TRACKING, true),
+            autoRemoveDocShadow = prefs.getBoolean(KEY_AUTO_REMOVE_SHADOW, false),
             preferredExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_EXTENSION_MODE, null)),
             preferredFrontExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_FRONT_EXTENSION_MODE, null))
         )
@@ -142,6 +146,26 @@ class SettingsStore(context: Context) {
         _settingsFlow.value = readSettings()
     }
 
+    fun setAiSoftwareBokehEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_SW_BOKEH, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiSoftwareNightStackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_SW_NIGHT_STACK, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiObjectTrackingEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_OBJECT_TRACKING, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAutoRemoveDocShadow(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_REMOVE_SHADOW, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
     fun setPreferredExtensionMode(option: CameraExtensionOption) {
         prefs.edit().putString(KEY_EXTENSION_MODE, option.name).apply()
         _settingsFlow.value = readSettings()
@@ -172,6 +196,10 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_FACE_AF = "ai_face_af_enabled"
         private const val KEY_AI_SMILE_SHUTTER = "ai_smile_shutter_enabled"
         private const val KEY_AI_QUALITY_GUARD = "ai_quality_guard_enabled"
+        private const val KEY_AI_SW_BOKEH = "ai_software_bokeh_enabled"
+        private const val KEY_AI_SW_NIGHT_STACK = "ai_software_night_stack_enabled"
+        private const val KEY_AI_OBJECT_TRACKING = "ai_object_tracking_enabled"
+        private const val KEY_AUTO_REMOVE_SHADOW = "auto_remove_doc_shadow"
         private const val KEY_EXTENSION_MODE = "camera_extension_mode"
         private const val KEY_FRONT_EXTENSION_MODE = "front_camera_extension_mode"
     }
