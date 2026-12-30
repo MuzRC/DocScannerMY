@@ -67,6 +67,12 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Servis latar belakang muat turun APK kemas kini walaupun skrin padam -->
+        <service
+            android:name=".updater.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
     </application>
 
 </manifest>

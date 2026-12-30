@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -31,7 +32,10 @@ import com.muzrc.docscannermy.ui.CameraScreen
 import com.muzrc.docscannermy.ui.HistoryScreen
 import com.muzrc.docscannermy.ui.ScanResultScreen
 import com.muzrc.docscannermy.ui.SettingsScreen
+import com.muzrc.docscannermy.ui.UpdaterCard
 import com.muzrc.docscannermy.ui.theme.DocScannerTheme
+import com.muzrc.docscannermy.updater.RemoteUpdateInfo
+import com.muzrc.docscannermy.updater.UpdateNotificationHelper
 import com.muzrc.docscannermy.viewmodel.AppDestination
 import com.muzrc.docscannermy.viewmodel.DocScannerViewModel
 import com.muzrc.docscannermy.viewmodel.UiEvent
@@ -54,7 +58,10 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val settings by viewModel.settingsFlow.collectAsStateWithLifecycle()
             val historyItems by viewModel.historyFlow.collectAsStateWithLifecycle()
+            val downloadState by viewModel.updateDownloadStateFlow.collectAsStateWithLifecycle()
             val scope = rememberCoroutineScope()
+
+            var pendingDownloadInfo by remember { mutableStateOf<RemoteUpdateInfo?>(null) }
 
             var hasCameraPermission by remember {
                 mutableStateOf(
@@ -75,6 +82,16 @@ class MainActivity : ComponentActivity() {
                         "Kebenaran kamera diperlukan untuk mod kamera harian.",
                         Toast.LENGTH_SHORT
                     ).show()
+                }
+            }
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { _ ->
+                val queued = pendingDownloadInfo
+                pendingDownloadInfo = null
+                if (queued != null) {
+                    viewModel.startUpdateDownload(queued)
                 }
             }
 
@@ -127,14 +144,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Minta kebenaran kamera secara automatik pada kali pertama jika belum diberi
+            fun startUpdateDownloadWithPermissionCheck(info: RemoteUpdateInfo) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !UpdateNotificationHelper.hasPostNotificationPermission(this@MainActivity)
+                ) {
+                    pendingDownloadInfo = info
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.startUpdateDownload(info)
+                }
+            }
+
             LaunchedEffect(Unit) {
                 if (!hasCameraPermission) {
                     cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
             }
 
-            // Pintasan skrin utama "Imbas Teks"
             LaunchedEffect(pendingQuickScan.value) {
                 if (pendingQuickScan.value) {
                     pendingQuickScan.value = false
@@ -143,7 +169,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Mendengar acara satu kali (Toast, Salin, Kongsi)
             LaunchedEffect(Unit) {
                 viewModel.events.collect { event ->
                     when (event) {
@@ -170,6 +195,17 @@ class MainActivity : ComponentActivity() {
                                 putExtra(Intent.EXTRA_TEXT, event.text)
                             }
                             startActivity(Intent.createChooser(shareIntent, "Kongsi Teks"))
+                        }
+                        is UiEvent.LaunchActivityIntent -> {
+                            runCatching {
+                                startActivity(event.intent)
+                            }.onFailure {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    event.fallbackMessage,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 }
@@ -261,7 +297,19 @@ class MainActivity : ComponentActivity() {
                             onToggleCameraGrid = { viewModel.setShowCameraGrid(it) },
                             onSelectTheme = { viewModel.setThemeMode(it) },
                             onExportErrorLog = { viewModel.exportAndShareErrorLog() },
-                            onClearErrorLog = { viewModel.clearErrorLogs() }
+                            onClearErrorLog = { viewModel.clearErrorLogs() },
+                            updaterSection = {
+                                UpdaterCard(
+                                    isChecking = uiState.isCheckingUpdate,
+                                    checkResult = uiState.updateCheckResult,
+                                    downloadState = downloadState,
+                                    cachedApk = uiState.cachedApk,
+                                    onCheckUpdate = { viewModel.checkForUpdateManually() },
+                                    onStartDownload = { info -> startUpdateDownloadWithPermissionCheck(info) },
+                                    onCancelDownload = { viewModel.cancelUpdateDownload() },
+                                    onInstallApkPath = { path -> viewModel.installApkFromPath(path) }
+                                )
+                            }
                         )
                     }
                 }

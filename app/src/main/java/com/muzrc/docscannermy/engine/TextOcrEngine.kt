@@ -206,7 +206,7 @@ object TextOcrEngine {
                             )
                         }
                         val lines = extracted.lines().filter { it.isNotBlank() }
-                        val blocks = extracted.split(Regex("\n\s*\n")).filter { it.isNotBlank() }
+                        val blocks = extracted.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() }
                         return@withContext OcrOutcome.Success(
                             OcrResultData(
                                 text = extracted,
@@ -437,8 +437,8 @@ object TextOcrEngine {
                 if (t.isNotEmpty()) sb.append(t)
             }
             sb.toString()
-                .replace(Regex("^```[a-zA-Z]*\s*"), "")
-                .replace(Regex("\s*```$"), "")
+                .replace(Regex("^```[a-zA-Z]*\\s*"), "")
+                .replace(Regex("\\s*```$"), "")
                 .trim()
         }.getOrNull()
     }

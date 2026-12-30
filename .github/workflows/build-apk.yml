@@ -174,7 +174,7 @@ jobs:
           if [ -f "$GRADLE_FILE" ]; then
             echo "Mengemas kini versi ke $APP_VERSION (code: $VERSION_CODE)..."
             sed -i "s/versionCode = [0-9]*/versionCode = $VERSION_CODE/g" "$GRADLE_FILE"
-            sed -i "s/versionName = ".*"/versionName = "$APP_VERSION"/g" "$GRADLE_FILE"
+            sed -i "s/versionName = \".*\"/versionName = \"$APP_VERSION\"/g" "$GRADLE_FILE"
             grep -E "versionCode|versionName" "$GRADLE_FILE"
           fi
 
@@ -225,7 +225,13 @@ jobs:
 
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/$FINAL_APK_NAME"
 
+          APK_SIZE=$(stat -c%s "$APK_DIR/$FINAL_APK_NAME")
+          APK_SHA256=$(sha256sum "$APK_DIR/$FINAL_APK_NAME" | awk '{print $1}')
+
           echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> "$GITHUB_ENV"
+          echo "FINAL_APK_NAME=$FINAL_APK_NAME" >> "$GITHUB_ENV"
+          echo "APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
 
       # 8. Muat Naik ke GitHub Releases
       - name: 8. Cipta GitHub Release
@@ -245,11 +251,14 @@ jobs:
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
           python3 - << 'EOF'
-          import json, os
+          import datetime, json, os
 
           app_ver = os.environ["APP_VERSION"]
           ver_code = int(os.environ["VERSION_CODE"])
           repo = os.environ["GITHUB_REPOSITORY"]
+          apk_name = os.environ["FINAL_APK_NAME"]
+          apk_size = int(os.environ.get("APK_SIZE", "-1"))
+          apk_sha256 = os.environ.get("APK_SHA256", "").strip().lower()
 
           if os.path.exists("clean_notes.txt"):
               with open("clean_notes.txt", "r", encoding="utf-8") as f:
@@ -259,9 +268,14 @@ jobs:
 
           payload = {
               "latestVersion": app_ver,
+              "versionName": app_ver,
               "versionCode": ver_code,
+              "fileName": apk_name,
+              "size": apk_size,
+              "sha256": apk_sha256,
+              "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
               "releaseNotes": clean_notes,
-              "downloadUrl": f"https://github.com/{repo}/releases/download/v{app_ver}/DocScannerMY-v{app_ver}-signed.apk"
+              "downloadUrl": f"https://github.com/{repo}/releases/download/v{app_ver}/{apk_name}"
           }
           with open("version.json", "w", encoding="utf-8") as f:
               json.dump(payload, f, indent=2, ensure_ascii=False)

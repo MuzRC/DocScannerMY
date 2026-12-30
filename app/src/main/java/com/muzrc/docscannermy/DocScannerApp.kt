@@ -4,6 +4,7 @@ import android.app.Application
 import com.muzrc.docscannermy.data.AppErrorLogger
 import com.muzrc.docscannermy.data.ScanHistoryStore
 import com.muzrc.docscannermy.data.SettingsStore
+import com.muzrc.docscannermy.updater.UpdateNotificationHelper
 import java.io.File
 
 class DocScannerApp : Application() {
@@ -20,6 +21,12 @@ class DocScannerApp : Application() {
         AppErrorLogger.init(this)
         settingsStore = SettingsStore(this)
         scanHistoryStore = ScanHistoryStore(this)
+
+        runCatching {
+            UpdateNotificationHelper.ensureChannels(this)
+        }.onFailure { err ->
+            AppErrorLogger.logWarn("APP_INIT", "Gagal mencipta saluran notifikasi kemas kini.", err)
+        }
 
         runCatching {
             val now = System.currentTimeMillis()

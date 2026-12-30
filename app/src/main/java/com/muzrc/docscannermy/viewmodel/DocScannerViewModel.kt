@@ -20,7 +20,15 @@ import com.muzrc.docscannermy.engine.CameraFlashMode
 import com.muzrc.docscannermy.engine.CameraGalleryHelper
 import com.muzrc.docscannermy.engine.ImageCompressor
 import com.muzrc.docscannermy.engine.OcrOutcome
+import android.content.Intent
 import com.muzrc.docscannermy.engine.TextOcrEngine
+import com.muzrc.docscannermy.updater.CachedApkInfo
+import com.muzrc.docscannermy.updater.RemoteUpdateInfo
+import com.muzrc.docscannermy.updater.UpdateCheckResult
+import com.muzrc.docscannermy.updater.UpdateChecker
+import com.muzrc.docscannermy.updater.UpdateDownloadService
+import com.muzrc.docscannermy.updater.UpdateDownloadState
+import com.muzrc.docscannermy.updater.UpdateProgressBus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +90,10 @@ data class CameraUiState(
     val byokTestStatus: String? = null,
     val byokTestIsSuccess: Boolean = false,
     val errorLogSnapshot: ErrorLogSnapshot = ErrorLogSnapshot(emptyList(), "", 0, 0L),
-    val historyStorageBytes: Long = 0L
+    val historyStorageBytes: Long = 0L,
+    val isCheckingUpdate: Boolean = false,
+    val updateCheckResult: UpdateCheckResult? = null,
+    val cachedApk: CachedApkInfo? = null
 )
 
 sealed interface UiEvent {
@@ -90,6 +101,7 @@ sealed interface UiEvent {
     data class CopyText(val text: String, val toastMessage: String = "Teks disalin ke papan keratan.") : UiEvent
     data class ShareFile(val uri: Uri, val mimeType: String, val chooserTitle: String) : UiEvent
     data class SharePlainText(val text: String, val subject: String) : UiEvent
+    data class LaunchActivityIntent(val intent: Intent, val fallbackMessage: String) : UiEvent
 }
 
 class DocScannerViewModel(application: Application) : AndroidViewModel(application) {
@@ -100,6 +112,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
 
     val settingsFlow: StateFlow<AppSettings> = settingsStore.settingsFlow
     val historyFlow: StateFlow<List<ScanSessionItem>> = historyStore.historyFlow
+    val updateDownloadStateFlow: StateFlow<UpdateDownloadState> = UpdateProgressBus.state
 
     private val _uiState = MutableStateFlow(
         CameraUiState(activeMode = settingsStore.current.defaultCaptureMode)
@@ -794,12 +807,78 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val snapshot = withContext(Dispatchers.IO) { AppErrorLogger.readSnapshot() }
             val storage = withContext(Dispatchers.IO) { historyStore.getTotalStorageBytes() }
+            val cached = withContext(Dispatchers.IO) { UpdateChecker.findCachedDownloadedApk(app) }
             _uiState.update {
                 it.copy(
                     errorLogSnapshot = snapshot,
-                    historyStorageBytes = storage
+                    historyStorageBytes = storage,
+                    cachedApk = cached
                 )
             }
+        }
+    }
+
+    // --- Sistem Kemas Kini Manual (In-App Updater) ---
+
+    fun checkForUpdateManually() {
+        if (_uiState.value.isCheckingUpdate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingUpdate = true) }
+            val result = UpdateChecker.checkForUpdate()
+            val cached = withContext(Dispatchers.IO) { UpdateChecker.findCachedDownloadedApk(app) }
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdate = false,
+                    updateCheckResult = result,
+                    cachedApk = cached
+                )
+            }
+        }
+    }
+
+    fun startUpdateDownload(info: RemoteUpdateInfo) {
+        UpdateDownloadService.startDownload(app, info)
+        viewModelScope.launch {
+            _events.emit(
+                UiEvent.ShowMessage("Memuat turun v${info.versionName} di latar belakang (terus jalan walaupun skrin padam).")
+            )
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        UpdateDownloadService.cancelDownload(app)
+        viewModelScope.launch {
+            _events.emit(UiEvent.ShowMessage("Muat turun kemas kini dibatalkan."))
+        }
+    }
+
+    fun installApkFromPath(apkPath: String) {
+        viewModelScope.launch {
+            val file = File(apkPath)
+            if (!file.exists() || file.length() == 0L) {
+                refreshDiagnostics()
+                _events.emit(UiEvent.ShowMessage("Fail APK tidak lagi ditemui. Sila muat turun semula."))
+                return@launch
+            }
+            if (!app.packageManager.canRequestPackageInstalls()) {
+                _events.emit(
+                    UiEvent.ShowMessage("Benarkan 'Pasang aplikasi tidak dikenali' untuk DocScannerMY, kemudian tekan Pasang sekali lagi.")
+                )
+                _events.emit(
+                    UiEvent.LaunchActivityIntent(
+                        intent = UpdateDownloadService.createUnknownSourcesSettingsIntent(app),
+                        fallbackMessage = "Sila buka Tetapan telefon dan benarkan pemasangan aplikasi."
+                    )
+                )
+                return@launch
+            }
+            val installIntent = UpdateDownloadService.createInstallApkIntent(app, file)
+            _events.emit(
+                UiEvent.LaunchActivityIntent(
+                    intent = installIntent,
+                    fallbackMessage = "Tidak dapat melancarkan pemasang APK pada peranti ini."
+                )
+            )
         }
     }
 
