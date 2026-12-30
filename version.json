@@ -1,11 +1,11 @@
 {
-  "latestVersion": "1.0.12",
-  "versionName": "1.0.12",
-  "versionCode": 12,
-  "fileName": "DocScannerMY-v1.0.12-signed.apk",
+  "latestVersion": "1.0.14",
+  "versionName": "1.0.14",
+  "versionCode": 14,
+  "fileName": "DocScannerMY-v1.0.14-signed.apk",
   "size": 90412999,
-  "sha256": "a98fb28afec3285c28c7789f63e7142d0877303a2f95c40b5983bb802ae4f468",
+  "sha256": "e9c3f73ca10cc1ba3c84ab9566f21304241780d2214b4902b80c976e569587ac",
   "updatedAt": "2026-12-30",
-  "releaseNotes": "- Kualiti gambar kini lebih jelas dan tajam walaupun anda zum masuk semasa mengambil gambar.\n- Tambahan ciri kawalan kecerahan (EV) untuk membantu anda melaraskan pencahayaan dengan lebih mudah.\n- Paparan zum pratonton yang lebih lancar dan selesa sebelum anda mengimbas dokumen.",
-  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.12/DocScannerMY-v1.0.12-signed.apk"
+  "releaseNotes": "- Anda kini boleh menetapkan sendiri sama ada mahu menggunakan fungsi baca teks (OCR) atau tidak melalui menu tetapan mengikut keselesaan anda.",
+  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.14/DocScannerMY-v1.0.14-signed.apk"
 }
