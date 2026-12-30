@@ -1,143 +1,282 @@
 package com.muzrc.docscannermy
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.muzrc.docscannermy.data.AppSettings
-import com.muzrc.docscannermy.data.FormatUtils
+import com.muzrc.docscannermy.data.CaptureMode
+import com.muzrc.docscannermy.engine.ScanLauncherHelper
+import com.muzrc.docscannermy.ui.CameraScreen
+import com.muzrc.docscannermy.ui.HistoryScreen
+import com.muzrc.docscannermy.ui.ScanResultScreen
+import com.muzrc.docscannermy.ui.SettingsScreen
 import com.muzrc.docscannermy.ui.theme.DocScannerTheme
+import com.muzrc.docscannermy.viewmodel.AppDestination
+import com.muzrc.docscannermy.viewmodel.DocScannerViewModel
+import com.muzrc.docscannermy.viewmodel.UiEvent
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: DocScannerViewModel by viewModels()
+    private val pendingQuickScan = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val settingsStore = (application as DocScannerApp).settingsStore
+        if (intent?.action == ACTION_QUICK_TEXT_SCAN) {
+            pendingQuickScan.value = true
+        }
 
         setContent {
-            val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val settings by viewModel.settingsFlow.collectAsStateWithLifecycle()
+            val historyItems by viewModel.historyFlow.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
+
+            var hasCameraPermission by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                )
+            }
+
+            val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                hasCameraPermission = granted
+                if (!granted) {
+                    Toast.makeText(
+                        this,
+                        "Kebenaran kamera diperlukan untuk mod kamera harian.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+
+            val documentScannerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartIntentSenderForResult()
+            ) { result ->
+                viewModel.setLaunchingScanner(false)
+                val uris = ScanLauncherHelper.extractScannedImageUris(result.resultCode, result.data)
+                if (uris.isNotEmpty()) {
+                    viewModel.loadUrisIntoEditor(
+                        uris = uris,
+                        titlePrefix = "Text Scanner",
+                        runOcrImmediately = true
+                    )
+                }
+            }
+
+            val galleryPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 20)
+            ) { uris ->
+                if (uris.isNotEmpty()) {
+                    viewModel.loadUrisIntoEditor(
+                        uris = uris,
+                        titlePrefix = "Import Galeri",
+                        runOcrImmediately = true
+                    )
+                }
+            }
+
+            fun launchTextScannerUpgrade() {
+                scope.launch {
+                    viewModel.setLaunchingScanner(true)
+                    val res = ScanLauncherHelper.prepareScanIntentSender(
+                        activity = this@MainActivity,
+                        pageLimit = settings.scannerPageLimit,
+                        allowGalleryInsideScanner = true
+                    )
+                    res.onSuccess { intentSender ->
+                        documentScannerLauncher.launch(
+                            IntentSenderRequest.Builder(intentSender).build()
+                        )
+                    }.onFailure { err ->
+                        viewModel.setLaunchingScanner(false)
+                        Toast.makeText(
+                            this@MainActivity,
+                            err.message ?: "Gagal membuka Text Scanner.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+
+            // Minta kebenaran kamera secara automatik pada kali pertama jika belum diberi
+            LaunchedEffect(Unit) {
+                if (!hasCameraPermission) {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            }
+
+            // Pintasan skrin utama "Imbas Teks"
+            LaunchedEffect(pendingQuickScan.value) {
+                if (pendingQuickScan.value) {
+                    pendingQuickScan.value = false
+                    viewModel.selectCaptureMode(CaptureMode.TEXT_SCANNER)
+                    launchTextScannerUpgrade()
+                }
+            }
+
+            // Mendengar acara satu kali (Toast, Salin, Kongsi)
+            LaunchedEffect(Unit) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        is UiEvent.ShowMessage -> {
+                            Toast.makeText(this@MainActivity, event.text, Toast.LENGTH_SHORT).show()
+                        }
+                        is UiEvent.CopyText -> {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("DocScannerMY", event.text))
+                            Toast.makeText(this@MainActivity, event.toastMessage, Toast.LENGTH_SHORT).show()
+                        }
+                        is UiEvent.ShareFile -> {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = event.mimeType
+                                putExtra(Intent.EXTRA_STREAM, event.uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(shareIntent, event.chooserTitle))
+                        }
+                        is UiEvent.SharePlainText -> {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, event.subject)
+                                putExtra(Intent.EXTRA_TEXT, event.text)
+                            }
+                            startActivity(Intent.createChooser(shareIntent, "Kongsi Teks"))
+                        }
+                    }
+                }
+            }
+
+            BackHandler(enabled = uiState.destination != AppDestination.CAMERA) {
+                viewModel.onBackPressed()
+            }
+
             DocScannerTheme(themeMode = settings.themeMode) {
-                PhaseOneFoundationScreen(settings = settings)
+                when (uiState.destination) {
+                    AppDestination.CAMERA -> {
+                        CameraScreen(
+                            uiState = uiState,
+                            settings = settings,
+                            hasCameraPermission = hasCameraPermission,
+                            historyCount = historyItems.size,
+                            onRequestCameraPermission = {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            },
+                            onSelectMode = { viewModel.selectCaptureMode(it) },
+                            onCycleFlash = { viewModel.cycleFlashMode() },
+                            onToggleGrid = { viewModel.setShowCameraGrid(!settings.showCameraGrid) },
+                            onToggleFacing = { viewModel.toggleCameraFacing() },
+                            onZoomChanged = { viewModel.setZoomRatio(it) },
+                            onPhotoCaptured = { viewModel.onRegularPhotoCaptured(it) },
+                            onLaunchTextScanner = { launchTextScannerUpgrade() },
+                            onImportFromGallery = {
+                                galleryPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onOpenLastPhotoOcr = { viewModel.openLastCapturedForOcr() },
+                            onOpenHistory = { viewModel.navigateTo(AppDestination.HISTORY) },
+                            onOpenSettings = { viewModel.navigateTo(AppDestination.SETTINGS) }
+                        )
+                    }
+
+                    AppDestination.RESULT -> {
+                        ScanResultScreen(
+                            editor = uiState.editor,
+                            settings = settings,
+                            onBack = { viewModel.navigateTo(AppDestination.CAMERA) },
+                            onSelectPage = { viewModel.selectEditorPage(it) },
+                            onSelectFilter = { viewModel.applyFilterInEditor(it) },
+                            onRotatePage = { viewModel.rotateCurrentPageInEditor() },
+                            onSaveToGallery = { viewModel.saveEditorToGalleryAndHistory() },
+                            onExportPdf = { share -> viewModel.exportEditorToPdf(shareAfter = share) },
+                            onShareImage = { viewModel.shareCurrentEditorImage() },
+                            onRunOcr = { mode -> viewModel.runOcrOnEditor(forceMode = mode) },
+                            onUpdateOcrText = { viewModel.updateEditorOcrText(it) },
+                            onCopyText = { viewModel.copyText(it) },
+                            onShareText = { viewModel.shareText(it) },
+                            onOpenSettingsForByok = { viewModel.navigateTo(AppDestination.SETTINGS) },
+                            onScanAgain = { launchTextScannerUpgrade() }
+                        )
+                    }
+
+                    AppDestination.HISTORY -> {
+                        HistoryScreen(
+                            historyItems = historyItems,
+                            storageBytes = uiState.historyStorageBytes,
+                            onBack = { viewModel.navigateTo(AppDestination.CAMERA) },
+                            onOpenItem = { viewModel.openHistoryItem(it) },
+                            onCopyText = { viewModel.copyText(it) },
+                            onDeleteItem = { viewModel.deleteHistorySession(it) },
+                            onClearAll = { viewModel.clearAllHistory() }
+                        )
+                    }
+
+                    AppDestination.SETTINGS -> {
+                        SettingsScreen(
+                            settings = settings,
+                            isTestingByokKey = uiState.isTestingByokKey,
+                            byokTestStatus = uiState.byokTestStatus,
+                            byokTestIsSuccess = uiState.byokTestIsSuccess,
+                            errorLogSnapshot = uiState.errorLogSnapshot,
+                            onBack = { viewModel.navigateTo(AppDestination.CAMERA) },
+                            onSaveByokKey = { viewModel.saveByokApiKey(it) },
+                            onTestByokKey = { viewModel.testByokApiKey(it) },
+                            onClearByokKey = { viewModel.clearByokApiKey() },
+                            onSelectOcrEngine = { viewModel.setOcrEngineMode(it) },
+                            onSelectDefaultMode = { viewModel.setDefaultCaptureMode(it) },
+                            onSelectDefaultFilter = { viewModel.setDefaultFilterMode(it) },
+                            onSelectQuality = { viewModel.setCompressQuality(it) },
+                            onSelectPageLimit = { viewModel.setScannerPageLimit(it) },
+                            onToggleAutoSaveGallery = { viewModel.setAutoSaveToGallery(it) },
+                            onToggleAutoCopyText = { viewModel.setAutoCopyExtractedText(it) },
+                            onToggleCameraGrid = { viewModel.setShowCameraGrid(it) },
+                            onSelectTheme = { viewModel.setThemeMode(it) },
+                            onExportErrorLog = { viewModel.exportAndShareErrorLog() },
+                            onClearErrorLog = { viewModel.clearErrorLogs() }
+                        )
+                    }
+                }
             }
         }
     }
-}
 
-@Composable
-private fun PhaseOneFoundationScreen(settings: AppSettings) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = "DocScannerMY",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "v${BuildConfig.VERSION_NAME} (Rangka Asas Fasa 1 Sedia)",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            ModuleStatusCard(
-                icon = Icons.Rounded.CameraAlt,
-                title = "Kamera Harian (CameraX)",
-                description = "Tap-to-focus, zum, lampu suluh & simpan terus ke Galeri — disambung pada Fasa 2 & 3."
-            )
-            ModuleStatusCard(
-                icon = Icons.Rounded.DocumentScanner,
-                title = "Text Scanner Upgrade (Enjin Snap30)",
-                description = "ML Kit Document Scanner (auto 4 bucu, lurus perspektif, buang bayang) + OCR luar talian."
-            )
-            ModuleStatusCard(
-                icon = Icons.Rounded.Key,
-                title = "AI OCR Pilihan (BYOK)",
-                description = "Mod OCR: ${settings.ocrEngineMode.label} | Status Kunci: ${FormatUtils.maskApiKey(settings.geminiApiKey)}"
-            )
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_QUICK_TEXT_SCAN) {
+            pendingQuickScan.value = true
         }
     }
-}
 
-@Composable
-private fun ModuleStatusCard(
-    icon: ImageVector,
-    title: String,
-    description: String
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    companion object {
+        const val ACTION_QUICK_TEXT_SCAN = "com.muzrc.docscannermy.ACTION_QUICK_TEXT_SCAN"
     }
 }

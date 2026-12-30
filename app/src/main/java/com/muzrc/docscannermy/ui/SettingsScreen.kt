@@ -1,0 +1,573 @@
+package com.muzrc.docscannermy.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.muzrc.docscannermy.BuildConfig
+import com.muzrc.docscannermy.data.AppSettings
+import com.muzrc.docscannermy.data.AppThemeMode
+import com.muzrc.docscannermy.data.CaptureMode
+import com.muzrc.docscannermy.data.CompressQuality
+import com.muzrc.docscannermy.data.ErrorLogSnapshot
+import com.muzrc.docscannermy.data.FormatUtils
+import com.muzrc.docscannermy.data.ImageFilterMode
+import com.muzrc.docscannermy.data.OcrEngineMode
+import com.muzrc.docscannermy.ui.theme.DocScannerColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    settings: AppSettings,
+    isTestingByokKey: Boolean,
+    byokTestStatus: String?,
+    byokTestIsSuccess: Boolean,
+    errorLogSnapshot: ErrorLogSnapshot,
+    onBack: () -> Unit,
+    onSaveByokKey: (String) -> Unit,
+    onTestByokKey: (String) -> Unit,
+    onClearByokKey: () -> Unit,
+    onSelectOcrEngine: (OcrEngineMode) -> Unit,
+    onSelectDefaultMode: (CaptureMode) -> Unit,
+    onSelectDefaultFilter: (ImageFilterMode) -> Unit,
+    onSelectQuality: (CompressQuality) -> Unit,
+    onSelectPageLimit: (Int) -> Unit,
+    onToggleAutoSaveGallery: (Boolean) -> Unit,
+    onToggleAutoCopyText: (Boolean) -> Unit,
+    onToggleCameraGrid: (Boolean) -> Unit,
+    onSelectTheme: (AppThemeMode) -> Unit,
+    onExportErrorLog: () -> Unit,
+    onClearErrorLog: () -> Unit,
+    updaterSection: @Composable () -> Unit = {}
+) {
+    val clipboard = LocalClipboardManager.current
+    var apiKeyInput by remember(settings.geminiApiKey) { mutableStateOf(settings.geminiApiKey) }
+    var showApiKey by remember { mutableStateOf(false) }
+    var showLogDialog by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "Tetapan DocScannerMY",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Versi v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Kad AI OCR BYOK (Bring Your Own Key)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "AI OCR — BYOK (Gemini)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (settings.hasByokApiKey) {
+                                DocScannerColors.EmeraldOk.copy(alpha = 0.18f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        ) {
+                            Text(
+                                text = if (settings.hasByokApiKey) "Aktif" else "Tiada Kunci",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (settings.hasByokApiKey) {
+                                    DocScannerColors.EmeraldOk
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Masukkan kunci API Google AI Studio anda sendiri (BYOK) untuk meningkatkan ketepatan bacaan teks halus, resit pudar, dan tulisan tangan. Kunci disimpan 100% setempat dalam telefon sahaja.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Kunci API Google AI Studio") },
+                        placeholder = { Text("AIzaSy...") },
+                        visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            Row {
+                                IconButton(
+                                    onClick = {
+                                        val clipText = clipboard.getText()?.text?.trim().orEmpty()
+                                        if (clipText.isNotEmpty()) apiKeyInput = clipText
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.ContentPaste, contentDescription = "Tampal")
+                                }
+                                IconButton(onClick = { showApiKey = !showApiKey }) {
+                                    Icon(
+                                        imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = "Tunjuk/Sembunyi"
+                                    )
+                                }
+                            }
+                        }
+                    )
+
+                    if (settings.hasByokApiKey) {
+                        Text(
+                            text = "Kunci tersimpan: ${FormatUtils.maskApiKey(settings.geminiApiKey)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { onSaveByokKey(apiKeyInput) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Simpan")
+                        }
+                        FilledTonalButton(
+                            onClick = { onTestByokKey(apiKeyInput) },
+                            enabled = !isTestingByokKey && apiKeyInput.trim().isNotEmpty(),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (isTestingByokKey) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text("Uji Kunci")
+                        }
+                        if (settings.hasByokApiKey) {
+                            IconButton(
+                                onClick = {
+                                    apiKeyInput = ""
+                                    onClearByokKey()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Padam Kunci",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+
+                    byokTestStatus?.let { status ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (byokTestIsSuccess) {
+                                DocScannerColors.EmeraldOk.copy(alpha = 0.16f)
+                            } else {
+                                DocScannerColors.AmberWarn.copy(alpha = 0.16f)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (byokTestIsSuccess) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = DocScannerColors.EmeraldOk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Text(
+                                    text = status,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Mod Enjin OCR",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OcrEngineMode.entries.forEach { mode ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = settings.ocrEngineMode == mode,
+                                onClick = { onSelectOcrEngine(mode) }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = mode.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Kad Tetapan Kamera & Text Scanner
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Kamera & Text Scanner",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text("Mod Lalai Semasa Buka", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CaptureMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.defaultCaptureMode == mode,
+                                onClick = { onSelectDefaultMode(mode) },
+                                label = { Text(mode.label) }
+                            )
+                        }
+                    }
+
+                    Text("Penapis Lalai Dokumen", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ImageFilterMode.entries.forEach { filter ->
+                            FilterChip(
+                                selected = settings.defaultFilterMode == filter,
+                                onClick = { onSelectDefaultFilter(filter) },
+                                label = { Text(filter.label) }
+                            )
+                        }
+                    }
+
+                    Text("Kualiti Gambar Imbasan", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompressQuality.entries.forEach { q ->
+                            FilterChip(
+                                selected = settings.compressQuality == q,
+                                onClick = { onSelectQuality(q) },
+                                label = { Text("${q.label} (${q.approxSizeLabel})") }
+                            )
+                        }
+                    }
+
+                    Text("Had Muka Surat Text Scanner", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 5, 10, 20).forEach { limit ->
+                            FilterChip(
+                                selected = settings.scannerPageLimit == limit,
+                                onClick = { onSelectPageLimit(limit) },
+                                label = { Text("$limit hal") }
+                            )
+                        }
+                    }
+
+                    SettingsSwitchRow(
+                        title = "Auto Salin Teks OCR",
+                        subtitle = "Salin teks automatik ke papan keratan selepas imbasan",
+                        checked = settings.autoCopyExtractedText,
+                        onCheckedChange = onToggleAutoCopyText
+                    )
+                    SettingsSwitchRow(
+                        title = "Papar Grid Kamera",
+                        subtitle = "Bantu meluruskan teks & dokumen semasa menangkap gambar",
+                        checked = settings.showCameraGrid,
+                        onCheckedChange = onToggleCameraGrid
+                    )
+                    SettingsSwitchRow(
+                        title = "Auto Simpan Foto Kamera ke Galeri",
+                        subtitle = "Simpan tangkapan kamera biasa terus ke DCIM/DocScannerMY",
+                        checked = settings.autoSaveToGallery,
+                        onCheckedChange = onToggleAutoSaveGallery
+                    )
+                }
+            }
+
+            // 3. Kad Tema Paparan
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Tema Antara Muka",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onSelectTheme(mode) },
+                                label = { Text(mode.label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Slot Kemas Kini Manual Aplikasi (Disambung Penuh pada Fasa 4)
+            updaterSection()
+
+            // 5. Kad Diagnostik & Log Ralat
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Log Ralat Tempatan",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = "${errorLogSnapshot.entryCount} rekod • ${FormatUtils.formatFileSize(errorLogSnapshot.fileSizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showLogDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Lihat Log")
+                        }
+                        FilledTonalButton(
+                            onClick = onExportErrorLog,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Kongsi")
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showLogDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogDialog = false },
+            title = { Text("Log Ralat (${errorLogSnapshot.entryCount})") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = errorLogSnapshot.rawTextNewestFirst.ifBlank { "Tiada ralat direkodkan." },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLogDialog = false }) {
+                    Text("Tutup")
+                }
+            },
+            dismissButton = {
+                if (errorLogSnapshot.entryCount > 0) {
+                    TextButton(
+                        onClick = {
+                            onClearErrorLog()
+                            showLogDialog = false
+                        }
+                    ) {
+                        Text("Kosongkan", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

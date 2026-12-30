@@ -32,30 +32,30 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * Berfungsi sebagai aplikasi kamera biasa (terus buka paparan kamera) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
 - Rangka Asas & Storan Tetapan BYOK (SIAP FASA 1):
-  * AppModels.kt: CaptureMode (CAMERA / TEXT_SCANNER), ImageFilterMode (ASAL, JELAS, SKALA_KELABU, HITAM_PUTIH), CompressQuality, OcrEngineMode (OFFLINE_MLKIT, HIBRID_BYOK, AI_BYOK_UTAMA), AppThemeMode, AppSettings (termasuk geminiApiKey BYOK), ScanSessionItem, FormatUtils.
-  * SettingsStore.kt: SharedPreferences + StateFlow<AppSettings> menyimpan kunci API Google AI Studio (BYOK) secara setempat dalam peranti (tiada hardcode dalam APK, dikecualikan daripada backup awan).
-  * AppErrorLogger.kt: Log ralat & crash tempatan (filesDir/logs/docscannermy_error_log.txt), auto-potong 512 KB, penapis regex keselamatan kunci API BYOK.
-  * Theme.kt: Dwi-Tema Jetpack Compose (Gelap Lalai, Cerah, Ikut Sistem) dengan edge-to-edge Android 15.
+  * AppModels.kt, SettingsStore.kt (BYOK setempat tanpa hardcode), AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
 - Enjin Kamera Biasa, Text Scanner Upgrade & OCR Hibrid BYOK (SIAP FASA 2):
-  * ScanLauncherHelper.kt: Adaptasi terus daripada Snap30 menggunakan Google ML Kit Document Scanner (SCANNER_MODE_FULL, RESULT_FORMAT_JPEG, auto 4 bucu, lurus perspektif, buang bayang/kotoran, import galeri, had muka surat boleh laras 1-20, sokongan berbilang halaman).
-  * ImageCompressor.kt: Nyahkod selamat (ImageDecoder + BitmapFactory + EXIF + Photo Picker URI), putaran 90 darjah, 4 penapis dokumen (Asal, Teks Tajam, Skala Kelabu, Hitam Putih), dan eksport PDF A4 satu atau berbilang halaman.
-  * CameraGalleryHelper.kt: Pengurusan tangkapan CameraX (capturePhotoToTempFile), kawalan mod flash/lampu suluh (AUTO, ON, OFF, TORCH), simpan terus JPEG ke Galeri (DCIM/DocScannerMY melalui MediaStore), simpan PDF ke Downloads/DocScannerMY, carian pratonton foto terakhir Galeri, dan URI FileProvider untuk kongsi.
-  * TextOcrEngine.kt: Enjin OCR hibrid menggabungkan ML Kit Text Recognition luar talian (dengan laluan kedua penapis Teks Tajam automatik untuk huruf halus/pudar) + AI Gemini BYOK terus melalui HttpURLConnection (header x-goog-api-key, 0 KB SDK tambahan, rantaian model sandaran automatik, dan testByokApiKey).
-  * ScanHistoryStore.kt: Storan sejarah imbasan tempatan (filesDir/scans/ + scans_index.json) tanpa had luput 30 hari, dengan fungsi simpan, sunting teks, padam, dan eksport.
-- Antara Muka Pengguna Penuh (DIRANCANG - FASA 3):
-  * DocScannerViewModel.kt: Mengurus keadaan kamera, hasil Text Scanner, penapis/putaran, OCR hibrid/BYOK, sejarah imbasan, dan tetapan.
-  * Skrin Utama Kamera (CameraX skrin penuh): Tap-to-focus, zum, flash/torch, tukar kamera depan/belakang, grid, pratonton gambar terakhir, suis pantas Kamera <-> Text Scanner, dan butang Sejarah & Tetapan.
-  * Skrin Hasil Imbasan: Pratonton halaman, tukar 4 penapis, putar, simpan Galeri, eksport PDF, jalankan OCR (ML Kit Offline / Naik Taraf AI BYOK), salin satu ketik, sunting teks, dan kongsi.
-  * Skrin Sejarah & Tetapan: Konfigurasi BYOK (masukkan/tampal/uji/padam kunci API Google AI Studio), pilihan mod OCR, kualiti gambar, had halaman scanner, tema, dan pemapar/eksport Log Ralat.
+  * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
+  * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
+  * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
+  * TextOcrEngine.kt (ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK melalui HttpURLConnection + testByokApiKey).
+  * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
+- ViewModel & Antara Muka Penuh Jetpack Compose (SIAP FASA 3):
+  * DocScannerApp.kt: Memulakan SettingsStore, ScanHistoryStore, dan pembersihan cache sementara (exports, camera_tmp, decode_tmp).
+  * DocScannerViewModel.kt: Mengurus navigasi 4 skrin (CAMERA, RESULT, HISTORY, SETTINGS), tangkapan kamera harian, editor penapis/putaran berbilang halaman, OCR hibrid/BYOK, simpan Galeri/Sejarah, eksport PDF, ujian kunci BYOK, dan log ralat.
+  * CameraScreen.kt: CameraX skrin penuh (tap-to-focus dengan gelang fokus, pinch-to-zoom + pratetap 1x/2x/3x, flash/torch, grid Rule of Thirds, tukar kamera depan/belakang, pratonton foto terkini untuk OCR pantas, suis Kamera <-> Text Scanner).
+  * ScanResultScreen.kt: Pratonton imbasan berbilang halaman, putar 90 darjah, 4 penapis dokumen, simpan Galeri, jana/kongsi PDF, kad teks OCR boleh sunting dengan butang OCR Offline, naik taraf AI BYOK, salin & kongsi teks.
+  * HistoryScreen.kt: Senarai sejarah imbasan dengan carian tajuk/teks, pratonton gambar, salin teks satu ketik, padam individu/semua.
+  * SettingsScreen.kt: Konfigurasi kunci API Google AI Studio (BYOK) dengan tampal/simpan/uji/padam, mod enjin OCR, tetapan kamera/scanner, tema, slot updaterSection untuk Fasa 4, dan pemapar/eksport Log Ralat.
+  * MainActivity.kt: Menghubungkan CameraX permission, StartIntentSenderForResult ML Kit Document Scanner, PickMultipleVisualMedia galeri, pintasan ACTION_QUICK_TEXT_SCAN, salin papan keratan, dan Intent kongsi.
 - Sistem In-App Updater Manual (Peraturan 8 - DIRANCANG FASA 4):
   * Adaptasi enjin UpdateChecker & UpdateDownloadService daripada Snap30 yang diselaraskan dengan format version.json DocScannerMY (latestVersion, versionCode, releaseNotes, downloadUrl).
   * Muat turun berterusan melalui Foreground Service (dataSync) + PARTIAL_WAKE_LOCK walaupun skrin dimatikan (screen off), diikuti auto-install tidak menyekat melalui FileProvider (bebas install freeze).
-  * Pendaftaran <service android:name=".updater.UpdateDownloadService" /> dalam AndroidManifest.xml + semakan akhir .github/workflows/build-apk.yml.
+  * Pendaftaran <service android:name=".updater.UpdateDownloadService" /> dalam AndroidManifest.xml + kad kemas kini dalam SettingsScreen/MainActivity + semakan akhir .github/workflows/build-apk.yml.
 - Aliran Kerja CI/CD & Rahsia Repositori (SIAP FASA 0):
   * .github/workflows/build-apk.yml aktif untuk MuzRC/DocScannerMY dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 2 - ENJIN TERAS LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 3 - UI & VIEWMODEL LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -85,9 +85,15 @@ DocScannerMY/
         │   │   ├── ImageCompressor.kt
         │   │   ├── ScanLauncherHelper.kt
         │   │   └── TextOcrEngine.kt
-        │   └── ui/
-        │       └── theme/
-        │           └── Theme.kt
+        │   ├── ui/
+        │   │   ├── CameraScreen.kt
+        │   │   ├── HistoryScreen.kt
+        │   │   ├── ScanResultScreen.kt
+        │   │   ├── SettingsScreen.kt
+        │   │   └── theme/
+        │   │       └── Theme.kt
+        │   └── viewmodel/
+        │       └── DocScannerViewModel.kt
         └── res/
             ├── drawable/
             │   ├── ic_launcher_background.xml
@@ -113,32 +119,33 @@ DocScannerMY/
   * Menjana .github/workflows/build-apk.yml dan handoff.txt awal untuk repositori MuzRC/DocScannerMY.
 - FASA 1 (SELESAI - 30 Disember 2026):
   * Rangka projek asas Android Kotlin + Jetpack Compose, kebergantungan CameraX + ML Kit Document Scanner + ML Kit OCR, AppModels.kt, SettingsStore.kt (BYOK), AppErrorLogger.kt, Theme.kt, AndroidManifest.xml, ikon pelancar, shortcuts.xml, file_paths.xml.
-- FASA 2 (DIJANA - 30 Disember 2026):
-  * Membina ScanLauncherHelper.kt (enjin Text Scanner ML Kit Document Scanner gaya Snap30, sokongan berbilang halaman 1-20 & import galeri).
-  * Membina ImageCompressor.kt (nyahkod EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
-  * Membina CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore Galeri DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
-  * Membina TextOcrEngine.kt (enjin OCR hibrid: ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK melalui HttpURLConnection + fungsi uji kunci API).
-  * Membina ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari) serta mengemas kini handoff.txt.
+- FASA 2 (SELESAI - 30 Disember 2026):
+  * ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt (OCR Offline + AI Gemini BYOK), ScanHistoryStore.kt.
+- FASA 3 (DIJANA - 30 Disember 2026):
+  * Membina DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, HistoryScreen.kt, dan SettingsScreen.kt (lengkap pengurusan kunci BYOK & Log Ralat).
+  * Mengemas kini DocScannerApp.kt (inisialisasi ScanHistoryStore) dan MainActivity.kt (integrasi penuh semua skrin, CameraX permission, ML Kit Document Scanner, PickMultipleVisualMedia, pintasan Quick Text Scan, dan acara kongsi/salin).
+  * Mengemas kini handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa2_Enjin.zip ke ~/DocScannerMY dan push ke GitHub (branch main).
-- Menunggu arahan pengguna untuk memulakan penjanaan kod Fasa 3 (ViewModel & Antara Muka Penuh).
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa3_UI.zip ke ~/DocScannerMY dan push ke GitHub (branch main).
+- Menunggu arahan pengguna untuk memulakan penjanaan kod Fasa 4 (In-App Updater Manual & Semakan Akhir CI/CD).
 
 [DALAM PERANCANGAN]
-- FASA 3: DocScannerViewModel.kt + Antara muka penuh Jetpack Compose Dwi-Tema Bahasa Melayu (Skrin Kamera skrin penuh dengan suis Kamera <-> Text Scanner, Skrin Hasil & Suntingan/Penapis/Salin Teks/PDF, Skrin Sejarah, dan Skrin Tetapan BYOK + pemapar Log Ralat) serta kemas kini DocScannerApp.kt dan MainActivity.kt.
-- FASA 4: Sistem In-App Updater manual (Peraturan 8: UpdateChecker + UpdateDownloadService muat turun screen-off & auto-install bebas freeze), kemas kini AndroidManifest.xml untuk servis updater, integrasi kad kemas kini dalam Tetapan, dan semakan akhir workflow CI/CD.
+- FASA 4 (FASA AKHIR): Sistem In-App Updater manual (Peraturan 8: UpdateChecker.kt, UpdateDownloadService.kt dengan muat turun Foreground Service screen-off + auto-install bebas freeze, UpdaterCard.kt), pendaftaran servis updater dalam AndroidManifest.xml, sambungan kad updater ke SettingsScreen melalui MainActivity.kt, dan semakan akhir .github/workflows/build-apk.yml supaya APK Release sedia dibina terus di GitHub Actions.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 2 - ENJIN TERAS)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 3 - VIEWMODEL & UI PENUH)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/docscannermy/data/ScanHistoryStore.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/CameraGalleryHelper.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/ImageCompressor.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/ScanLauncherHelper.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/TextOcrEngine.kt
+- app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/ScanResultScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/HistoryScreen.kt
+- app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
 
 [DIUBAH]
+- app/src/main/java/com/muzrc/docscannermy/DocScannerApp.kt
+- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]
