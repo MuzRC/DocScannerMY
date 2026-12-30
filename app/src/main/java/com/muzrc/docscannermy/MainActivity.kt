@@ -245,8 +245,8 @@ class MainActivity : ComponentActivity() {
                             onToggleGrid = { viewModel.setShowCameraGrid(!settings.showCameraGrid) },
                             onToggleAiCamera = { viewModel.toggleAiCamera() },
                             onCycleExtensionMode = { viewModel.cycleSupportedExtensionMode() },
-                            onExtensionResolved = { active, supported ->
-                                viewModel.onCameraExtensionResolved(active, supported)
+                            onExtensionResolved = { active, rearSupported, frontSupported ->
+                                viewModel.onCameraExtensionResolved(active, rearSupported, frontSupported)
                             },
                             onLiveSceneDetected = { viewModel.onLiveSceneDetected(it) },
                             onToggleFacing = { viewModel.toggleCameraFacing() },
@@ -303,6 +303,7 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             settings = settings,
                             supportedExtensions = uiState.supportedExtensionModes,
+                            supportedFrontExtensions = uiState.supportedFrontExtensionModes,
                             isTestingByokKey = uiState.isTestingByokKey,
                             byokTestStatus = uiState.byokTestStatus,
                             byokTestIsSuccess = uiState.byokTestIsSuccess,
@@ -317,6 +318,7 @@ class MainActivity : ComponentActivity() {
                             onToggleAiCamera = { viewModel.setAiCameraEnabled(it) },
                             onToggleAiPhotoEnhance = { viewModel.setAiPhotoEnhanceEnabled(it) },
                             onSelectExtensionMode = { viewModel.setPreferredExtensionMode(it) },
+                            onSelectFrontExtensionMode = { viewModel.setPreferredFrontExtensionMode(it) },
                             onSelectDefaultMode = { viewModel.setDefaultCaptureMode(it) },
                             onSelectDefaultFilter = { viewModel.setDefaultFilterMode(it) },
                             onSelectQuality = { viewModel.setCompressQuality(it) },

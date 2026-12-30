@@ -38,7 +38,8 @@ class SettingsStore(context: Context) {
             scannerPageLimit = prefs.getInt(KEY_PAGE_LIMIT, 5).coerceIn(1, 20),
             aiCameraEnabled = prefs.getBoolean(KEY_AI_CAMERA_ENABLED, true),
             aiPhotoEnhanceEnabled = prefs.getBoolean(KEY_AI_PHOTO_ENHANCE, true),
-            preferredExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_EXTENSION_MODE, null))
+            preferredExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_EXTENSION_MODE, null)),
+            preferredFrontExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_FRONT_EXTENSION_MODE, null))
         )
     }
 
@@ -122,6 +123,11 @@ class SettingsStore(context: Context) {
         _settingsFlow.value = readSettings()
     }
 
+    fun setPreferredFrontExtensionMode(option: CameraExtensionOption) {
+        prefs.edit().putString(KEY_FRONT_EXTENSION_MODE, option.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
     companion object {
         private const val PREFS_NAME = "docscannermy_settings"
         private const val KEY_THEME = "theme_mode"
@@ -139,5 +145,6 @@ class SettingsStore(context: Context) {
         private const val KEY_AI_CAMERA_ENABLED = "ai_camera_enabled"
         private const val KEY_AI_PHOTO_ENHANCE = "ai_photo_enhance_enabled"
         private const val KEY_EXTENSION_MODE = "camera_extension_mode"
+        private const val KEY_FRONT_EXTENSION_MODE = "front_camera_extension_mode"
     }
 }

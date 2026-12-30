@@ -33,12 +33,16 @@ object AiPhotoEnhancer {
         scene: AiSceneType,
         zoomRatio: Float = 1f,
         applySceneColor: Boolean = true,
+        isFrontCamera: Boolean = false,
         jpegQuality: Int = 92
     ): Result<ByteArray?> = withContext(Dispatchers.Default) {
-        val needsSceneColor = applySceneColor && scene != AiSceneType.UMUM && scene != AiSceneType.POTRET
-        val needsZoomSharpen = zoomRatio >= ZOOM_SHARPEN_THRESHOLD
+        val needsFrontSelfieEnhance = isFrontCamera && applySceneColor &&
+            (scene == AiSceneType.POTRET || scene == AiSceneType.MALAM)
+        val needsRearSceneColor = !isFrontCamera && applySceneColor &&
+            scene != AiSceneType.UMUM && scene != AiSceneType.POTRET
+        val needsZoomSharpen = !isFrontCamera && zoomRatio >= ZOOM_SHARPEN_THRESHOLD
 
-        if (!needsSceneColor && !needsZoomSharpen) {
+        if (!needsFrontSelfieEnhance && !needsRearSceneColor && !needsZoomSharpen) {
             return@withContext Result.success(null)
         }
 
@@ -51,7 +55,16 @@ object AiPhotoEnhancer {
 
             var working: Bitmap = decoded
             try {
-                if (needsSceneColor) {
+                if (needsFrontSelfieEnhance) {
+                    val selfieEnhanced = applyFrontSelfieProfile(
+                        source = working,
+                        isLowLight = scene == AiSceneType.MALAM
+                    )
+                    if (selfieEnhanced !== working) {
+                        if (working !== decoded) working.recycle()
+                        working = selfieEnhanced
+                    }
+                } else if (needsRearSceneColor) {
                     val colored = applySceneColorProfile(working, scene)
                     if (colored !== working) {
                         if (working !== decoded) working.recycle()
@@ -86,6 +99,43 @@ object AiPhotoEnhancer {
                 err
             )
         }
+    }
+
+    /**
+     * Penambahbaik swafoto lembut khas kamera depan (mengekalkan tona kulit semula jadi):
+     * - Cahaya Malap: angkat kecerahan wajah lembut tanpa mengkelabukan kulit
+     * - Potret biasa: serlahkan seri semula jadi dengan kontras & kehangatan minimum
+     */
+    fun applyFrontSelfieProfile(source: Bitmap, isLowLight: Boolean): Bitmap {
+        val sat = ColorMatrix().apply { setSaturation(if (isLowLight) 1.04f else 1.03f) }
+        val tone = if (isLowLight) {
+            ColorMatrix(
+                floatArrayOf(
+                    1.07f, 0f, 0f, 0f, 16f,
+                    0f, 1.06f, 0f, 0f, 15f,
+                    0f, 0f, 1.04f, 0f, 12f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        } else {
+            ColorMatrix(
+                floatArrayOf(
+                    1.04f, 0f, 0f, 0f, 6f,
+                    0f, 1.03f, 0f, 0f, 5f,
+                    0f, 0f, 1.01f, 0f, 3f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        }
+        sat.postConcat(tone)
+
+        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(sat)
+        }
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        return out
     }
 
     fun applySceneColorProfile(source: Bitmap, scene: AiSceneType): Bitmap {

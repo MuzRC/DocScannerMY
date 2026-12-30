@@ -5,7 +5,7 @@ Pencipta      : Musa Bin Sarudin (MuzRC)
 Repositori    : https://github.com/MuzRC/DocScannerMY
 Pakej         : com.muzrc.docscannermy
 Platform      : Android (Kotlin + Jetpack Compose)
-Sasaran Khas  : Aplikasi Kamera Harian AI dengan Naik Taraf Text Scanner, Kualiti Zum HD & Pilihan Baca Teks (OCR) di Tetapan
+Sasaran Khas  : Aplikasi Kamera Harian AI (Depan & Belakang: Bokeh, Wajah Halus, HDR, Malam, Zum HD) dengan Naik Taraf Text Scanner & Pilihan Baca Teks (OCR) di Tetapan
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Bahasa Melayu
@@ -29,26 +29,26 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
 ------------------------------------------------------------
 - Konsep Teras (DISAHKAN PENGGUNA):
-  * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera + CameraX Extensions HDR/Malam + Kualiti Zum HD) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
-  * Fungsi Baca Teks (OCR) & Tindakan AI Pintar (BYOK) kini menjadi pilihan boleh togol di Tetapan (FASA 5.2): dimatikan secara lalai supaya imbasan dokumen kekal bersih & pantas (fokus gambar + penapis + PDF), dan boleh diaktifkan bila-bila masa.
+  * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera Depan & Belakang + CameraX Extensions HDR/Malam/Bokeh/Wajah Halus + Kualiti Zum HD) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
+  * Fungsi Baca Teks (OCR) & Tindakan AI Pintar (BYOK) boleh ditogol di Tetapan (lalai dimatikan supaya imbasan dokumen kekal bersih & pantas).
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
-- Rangka Asas & Storan Tetapan BYOK + AI Kamera + Pilihan OCR (SIAP FASA 1, 5A & FASA 5.2):
-  * AppModels.kt & SettingsStore.kt: Menyimpan textOcrEnabled (lalai false), autoRunOcrAfterScan (lalai true), autoCopyExtractedText, kunci API BYOK (tanpa hardcode), tetapan AI Kamera & CameraX Extensions, serta tema Dwi-Warna.
+- Rangka Asas & Storan Tetapan (SIAP FASA 1, 5A, 5.2 & FASA 5.3):
+  * AppModels.kt & SettingsStore.kt: CameraExtensionOption merangkumi NORMAL, AUTO, HDR, NIGHT, BOKEH ("Bokeh"), dan FACE_RETOUCH ("Wajah Halus"); menyimpan preferredExtensionMode (kamera belakang) dan preferredFrontExtensionMode (kamera depan) secara berasingan bersama tetapan OCR (textOcrEnabled, autoRunOcrAfterScan), kunci API BYOK (tanpa hardcode), dan tema Dwi-Warna.
   * AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
-- Enjin Kamera, Text Scanner Upgrade, AI Kamera, Kualiti Zum & OCR Hibrid BYOK (SIAP FASA 2, 5A & FASA 5.1):
+- Enjin Kamera, Text Scanner Upgrade, AI Depan/Belakang, Kualiti Zum & OCR Hibrid BYOK (SIAP FASA 2, 5A, 5.1 & FASA 5.3):
   * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
   * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
   * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
-  * CameraExtensionsHelper.kt (Auto, HDR, Mod Malam / Night dengan sandaran selamat ke Normal).
-  * AiSceneAnalyzer.kt (analisis langsung luar talian setiap 700 ms untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, Potret; berhenti seketika semasa shutter & zum tinggi >= 3.0x).
-  * AiPhotoEnhancer.kt (profil warna adegan AI + penajaman tepi khusus zum >= 1.45x menggunakan thresholded unsharp mask baris demi baris ~75 KB RAM, resolusi sehingga 4096 px & JPEG 95%).
+  * CameraExtensionsHelper.kt (FASA 5.3): Menyokong ExtensionMode AUTO, HDR, NIGHT, BOKEH, dan FACE_RETOUCH untuk kamera depan & belakang dengan susunan keutamaan swafoto/belakang dan sandaran selamat ke Normal.
+  * AiSceneAnalyzer.kt (FASA 5.3): Analisis langsung luar talian setiap 700 ms untuk kedua-dua kamera — kamera belakang mengesan Dokumen/Teks, Makanan, Landskap, Potret & Cahaya Malap; kamera depan melangkau OCR teks untuk jimat bateri dan menumpukan pengesanan Potret & Cahaya Malap, dengan auto-reset penstabil apabila menukar kanta.
+  * AiPhotoEnhancer.kt (FASA 5.3): Profil warna adegan belakang + penajaman tepi zum HD (>= 1.45x, baris demi baris ~75 KB RAM, resolusi sehingga 4096 px & JPEG 95%) + profil penambahbaik swafoto kamera depan lembut (applyFrontSelfieProfile) yang mencerahkan wajah dalam cahaya malap sambil mengekalkan tona kulit semula jadi.
   * TextOcrEngine.kt (ML Kit Offline dwi-laluan + AI Gemini BYOK + tindakan pintar Terjemah BM/EN, Ringkas, Susun Resit/Jadual).
   * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
-- Integrasi UI Penuh, Naik Taraf Zum & Pilihan Baca Teks (SIAP FASA 3, 4.1, 5B, 5.1 & FASA 5.2):
-  * CameraScreen.kt: CAPTURE_MODE_MAXIMIZE_QUALITY + HIGHEST_AVAILABLE_STRATEGY + JPEG 95%, auto-fokus zum, peluncur EV, penunjuk Zon Tajam, suis AI, pemilih HDR/Malam, dan label mod Text Scanner yang menyesuaikan diri dengan status textOcrEnabled.
-  * ScanResultScreen.kt: Pratonton imbasan menyokong pinch-to-zoom (1x-5x), pan & ketik 2 kali; panel Baca Teks (OCR) dan Tindakan AI Pintar (BYOK) hanya dipaparkan jika textOcrEnabled dihidupkan (atau rekod sejarah lama memang ada teks), selain itu skrin kekal bersih dengan bar ringkas pintasan ke Tetapan.
-  * SettingsScreen.kt: Kad "Baca Teks (OCR) & AI BYOK" dilengkapi suis utama "Aktifkan Fungsi Baca Teks (OCR)"; semua kawalan lanjutan OCR/BYOK (Auto Baca Teks Selepas Imbas, Auto Salin Teks, Kunci API BYOK, Mod Enjin OCR) hanya dibuka apabila suis aktif.
-  * DocScannerViewModel.kt & MainActivity.kt: Menyekat auto-OCR apabila textOcrEnabled dimatikan, di samping mengekalkan Quick Settings Tile ("Imbas Teks") dan kongsi masuk WhatsApp/Galeri.
+- Integrasi UI Penuh, AI Kamera Depan & Pilihan Baca Teks (SIAP FASA 3, 4.1, 5B, 5.1, 5.2 & FASA 5.3):
+  * CameraScreen.kt (FASA 5.3): Suis AI di bar atas aktif pada kamera depan & belakang; pemilih mod CameraX Extensions ("Swafoto: Bokeh / Wajah Halus / AI Auto / HDR / Malam") aktif pada kamera depan jika disokong perkakasan; semakan sokongan perkakasan serentak untuk kamera depan & belakang sebaik kamera dimulakan; lencana "AI Swafoto • Potret / Cahaya Malap" di kamera depan tanpa mengganggu butang dokumen belakang; mengekalkan MAXIMIZE_QUALITY, HIGHEST_AVAILABLE_STRATEGY, peluncur EV & penunjuk Zon Tajam.
+  * ScanResultScreen.kt: Pinch-to-zoom (1x-5x), pan & ketik 2 kali; panel OCR & Tindakan AI BYOK patuh tetapan textOcrEnabled.
+  * SettingsScreen.kt (FASA 5.3): Kad "AI Kamera Depan & Belakang" memaparkan pemilih cip berasingan untuk Mod Kamera Belakang dan Mod Kamera Depan / Swafoto (Bokeh & Wajah Halus) dengan status sokongan perkakasan sebenar, di samping kad Pilihan Baca Teks (OCR), In-App Updater, dan Log Ralat.
+  * DocScannerViewModel.kt & MainActivity.kt: Mengurus sokongan sambungan depan & belakang secara berasingan, menyimpan swafoto AI dengan awalan SELFIE_AI / SELFIE, mengekalkan Quick Settings Tile ("Imbas Teks") dan kongsi masuk WhatsApp/Galeri.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
@@ -56,7 +56,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 5.2 - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 5.3 - LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -126,23 +126,20 @@ DocScannerMY/
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- FASA 0 hingga FASA 5B (SELESAI & DISAHKAN BERJAYA - 30 Disember 2026):
-  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, UI penuh 4 skrin, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, dan 4 ciri AI Kamera.
-- FASA 5.1 (SELESAI - 30 Disember 2026):
-  * Naik taraf kualiti gambar masa zum (MAXIMIZE_QUALITY, HIGHEST_AVAILABLE_STRATEGY, JPEG 95%, auto-fokus zum, peluncur EV, penajaman tepi HD baris demi baris, pinch-to-zoom pratonton hasil).
-- FASA 5.2 (DIJANA - 30 Disember 2026):
-  * Menjadikan fungsi Baca Teks (OCR) & Tindakan AI Pintar sebagai pilihan boleh togol dalam Tetapan (textOcrEnabled lalai false + autoRunOcrAfterScan lalai true).
-  * Mengemas kini AppModels.kt, SettingsStore.kt, DocScannerViewModel.kt, SettingsScreen.kt (kad boleh lipat), ScanResultScreen.kt (sembunyi panel OCR apabila dimatikan + pintasan pantas ke Tetapan), CameraScreen.kt (label mod & pratonton teks patuh tetapan), MainActivity.kt, dan handoff.txt.
+- FASA 0 hingga FASA 5.2 (SELESAI & DISAHKAN BERJAYA - 30 Disember 2026):
+  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, 4 ciri AI kamera belakang, naik taraf kualiti zum HD, serta togol Pilihan Baca Teks (OCR) di Tetapan.
+- FASA 5.3 (DIJANA - 30 Disember 2026):
+  * Mengaktifkan sokongan AI kamera depan, Bokeh (ExtensionMode.BOKEH), dan Wajah Halus / Face Retouch (ExtensionMode.FACE_RETOUCH) merentas AppModels.kt, SettingsStore.kt, CameraExtensionsHelper.kt, AiSceneAnalyzer.kt, AiPhotoEnhancer.kt, DocScannerViewModel.kt, CameraScreen.kt, SettingsScreen.kt, MainActivity.kt, dan handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa5_2_PilihanOCR.zip ke ~/DocScannerMY dan push ke GitHub (branch main) untuk membina keluaran APK Fasa 5.2.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa5_3_KameraDepanAI.zip ke ~/DocScannerMY dan push ke GitHub (branch main) untuk membina keluaran APK Fasa 5.3.
 
 [DALAM PERANCANGAN]
-- Ujian lapangan togol "Aktifkan Fungsi Baca Teks (OCR)" dalam Tetapan (sahkan skrin hasil bersih semasa dimatikan dan panel OCR + BYOK muncul semula apabila dihidupkan).
-- Kemas kini pilihan seterusnya jika diperlukan: kemaskan paparan saiz bertindih pada UpdaterCard.kt dan/atau pengecilan saiz APK (mod unbundled ML Kit + tapis ABI).
+- Ujian lapangan kamera depan: sahkan suis AI, lencana "AI Swafoto • Potret / Cahaya Malap", pemilih mod Swafoto (Bokeh / Wajah Halus / AI Auto jika dibuka pengeluar telefon), dan kecerahan swafoto cahaya malap.
+- Kemas kini pilihan seterusnya apabila diperlukan: kemaskan paparan saiz bertindih pada UpdaterCard.kt dan/atau pengecilan saiz APK (mod unbundled ML Kit + tapis ABI).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5.2 - PILIHAN BACA TEKS DI TETAPAN)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5.3 - AI KAMERA DEPAN, BOKEH & FACE RETOUCH)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
@@ -150,9 +147,11 @@ DocScannerMY/
 [DIUBAH]
 - app/src/main/java/com/muzrc/docscannermy/data/AppModels.kt
 - app/src/main/java/com/muzrc/docscannermy/data/SettingsStore.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/CameraExtensionsHelper.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/AiSceneAnalyzer.kt
+- app/src/main/java/com/muzrc/docscannermy/engine/AiPhotoEnhancer.kt
 - app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
 - app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/ScanResultScreen.kt
 - app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
 - app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
 - handoff.txt

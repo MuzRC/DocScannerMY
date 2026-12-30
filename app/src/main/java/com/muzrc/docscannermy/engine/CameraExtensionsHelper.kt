@@ -19,8 +19,9 @@ data class ResolvedCameraExtension(
 
 /**
  * Pembungkus CameraX Extensions untuk mengakses pemprosesan rasmi pengeluar telefon
- * (HDR, Mod Malam / Night, dan Auto) secara selamat dengan sandaran automatik ke Normal
- * jika peranti tidak menyokong sesuatu sambungan kamera.
+ * pada kedua-dua kamera belakang (Auto, HDR, Malam, Bokeh, Wajah Halus) dan kamera depan
+ * (Auto, Bokeh, Wajah Halus, HDR, Malam) secara selamat dengan sandaran automatik ke Normal
+ * jika perkakasan tidak menyokong sesuatu mod.
  */
 object CameraExtensionsHelper {
 
@@ -50,16 +51,29 @@ object CameraExtensionsHelper {
 
     fun querySupportedModes(
         extensionsManager: ExtensionsManager?,
-        baseSelector: CameraSelector
+        baseSelector: CameraSelector,
+        isFrontCamera: Boolean = false
     ): List<CameraExtensionOption> {
         val supported = mutableListOf(CameraExtensionOption.NORMAL)
         if (extensionsManager == null) return supported
 
-        val candidates = listOf(
-            CameraExtensionOption.AUTO to ExtensionMode.AUTO,
-            CameraExtensionOption.HDR to ExtensionMode.HDR,
-            CameraExtensionOption.NIGHT to ExtensionMode.NIGHT
-        )
+        val candidates = if (isFrontCamera) {
+            listOf(
+                CameraExtensionOption.AUTO to ExtensionMode.AUTO,
+                CameraExtensionOption.BOKEH to ExtensionMode.BOKEH,
+                CameraExtensionOption.FACE_RETOUCH to ExtensionMode.FACE_RETOUCH,
+                CameraExtensionOption.HDR to ExtensionMode.HDR,
+                CameraExtensionOption.NIGHT to ExtensionMode.NIGHT
+            )
+        } else {
+            listOf(
+                CameraExtensionOption.AUTO to ExtensionMode.AUTO,
+                CameraExtensionOption.HDR to ExtensionMode.HDR,
+                CameraExtensionOption.NIGHT to ExtensionMode.NIGHT,
+                CameraExtensionOption.BOKEH to ExtensionMode.BOKEH,
+                CameraExtensionOption.FACE_RETOUCH to ExtensionMode.FACE_RETOUCH
+            )
+        }
 
         for ((option, mode) in candidates) {
             val ok = runCatching {
@@ -75,9 +89,10 @@ object CameraExtensionsHelper {
     fun resolveCameraSelector(
         extensionsManager: ExtensionsManager?,
         baseSelector: CameraSelector,
-        desiredMode: CameraExtensionOption
+        desiredMode: CameraExtensionOption,
+        isFrontCamera: Boolean = false
     ): ResolvedCameraExtension {
-        val supported = querySupportedModes(extensionsManager, baseSelector)
+        val supported = querySupportedModes(extensionsManager, baseSelector, isFrontCamera)
 
         if (extensionsManager == null || desiredMode == CameraExtensionOption.NORMAL) {
             return ResolvedCameraExtension(
@@ -90,6 +105,8 @@ object CameraExtensionsHelper {
         val targetMode = when {
             desiredMode in supported -> desiredMode
             CameraExtensionOption.AUTO in supported -> CameraExtensionOption.AUTO
+            isFrontCamera && CameraExtensionOption.FACE_RETOUCH in supported -> CameraExtensionOption.FACE_RETOUCH
+            isFrontCamera && CameraExtensionOption.BOKEH in supported -> CameraExtensionOption.BOKEH
             else -> CameraExtensionOption.NORMAL
         }
 
@@ -128,5 +145,7 @@ object CameraExtensionsHelper {
         CameraExtensionOption.AUTO -> ExtensionMode.AUTO
         CameraExtensionOption.HDR -> ExtensionMode.HDR
         CameraExtensionOption.NIGHT -> ExtensionMode.NIGHT
+        CameraExtensionOption.BOKEH -> ExtensionMode.BOKEH
+        CameraExtensionOption.FACE_RETOUCH -> ExtensionMode.FACE_RETOUCH
     }
 }

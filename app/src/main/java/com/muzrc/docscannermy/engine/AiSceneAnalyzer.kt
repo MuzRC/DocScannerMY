@@ -29,13 +29,14 @@ data class AiLiveSceneResult(
 
 /**
  * Penganalisis AI Langsung untuk CameraX ImageAnalysis (100% luar talian):
- * - Auto-kesan teks & dokumen secara masa nyata (lebih sensitif daripada kamera asal)
- * - Pengesanan adegan AI (Dokumen, Makanan, Landskap, Potret, Cahaya Malap)
+ * - Kamera Belakang: auto-kesan teks/dokumen, Makanan, Landskap, Potret & Cahaya Malap
+ * - Kamera Depan (Swafoto): langkau OCR teks (jimat bateri & elak pop-up palsu), fokus pada Potret & Cahaya Malap
  * - Dihadkan setiap ~700 ms dengan penstabilan bingkai supaya telefon tidak panas atau boros bateri
  */
 class AiSceneAnalyzer(
     private val minIntervalMs: Long = 700L,
     private val isAnalysisEnabled: () -> Boolean,
+    private val isFrontCamera: () -> Boolean = { false },
     private val onResult: (AiLiveSceneResult) -> Unit
 ) : ImageAnalysis.Analyzer {
 
@@ -48,6 +49,7 @@ class AiSceneAnalyzer(
     private var candidateScene: AiSceneType = AiSceneType.UMUM
     private var candidateStreak: Int = 0
     private var stableScene: AiSceneType = AiSceneType.UMUM
+    private var lastFacingWasFront: Boolean? = null
 
     private val textRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -81,6 +83,14 @@ class AiSceneAnalyzer(
             return
         }
 
+        val frontNow = isFrontCamera()
+        if (lastFacingWasFront != null && lastFacingWasFront != frontNow) {
+            candidateScene = AiSceneType.UMUM
+            candidateStreak = 0
+            stableScene = AiSceneType.UMUM
+        }
+        lastFacingWasFront = frontNow
+
         lastAnalyzedAtMs = now
         val avgLuma = estimateAverageLuma(imageProxy)
         val inputImage = try {
@@ -89,6 +99,32 @@ class AiSceneAnalyzer(
             AppErrorLogger.logWarn("AI_SCENE", "Gagal membina InputImage daripada bingkai kamera.", e)
             isBusy.set(false)
             imageProxy.close()
+            return
+        }
+
+        if (frontNow) {
+            imageLabeler.process(inputImage)
+                .addOnCompleteListener { labelTask ->
+                    try {
+                        if (!isClosed.get() && isAnalysisEnabled()) {
+                            val labels: List<ImageLabel> = if (labelTask.isSuccessful) {
+                                labelTask.result.orEmpty()
+                            } else {
+                                emptyList()
+                            }
+                            val evaluated = evaluateFrontFrame(
+                                labels = labels,
+                                avgLuma = avgLuma
+                            )
+                            onResult(evaluated)
+                        }
+                    } catch (e: Exception) {
+                        AppErrorLogger.logWarn("AI_SCENE", "Ralat menilai hasil AI Scene kamera depan.", e)
+                    } finally {
+                        isBusy.set(false)
+                        imageProxy.close()
+                    }
+                }
             return
         }
 
@@ -105,7 +141,7 @@ class AiSceneAnalyzer(
                         } else {
                             emptyList()
                         }
-                        val evaluated = evaluateFrame(
+                        val evaluated = evaluateRearFrame(
                             visionText = visionText,
                             labels = labels,
                             avgLuma = avgLuma
@@ -128,7 +164,43 @@ class AiSceneAnalyzer(
         }
     }
 
-    private fun evaluateFrame(
+    private fun evaluateFrontFrame(
+        labels: List<ImageLabel>,
+        avgLuma: Int
+    ): AiLiveSceneResult {
+        val topLabel = labels.maxByOrNull { it.confidence }
+        val rawTopLabelText = topLabel?.text.orEmpty()
+
+        val portraitHit = labels
+            .sortedByDescending { it.confidence }
+            .firstOrNull { label ->
+                val lower = label.text.lowercase()
+                PORTRAIT_KEYWORDS.any { lower.contains(it) }
+            }
+
+        val rawDetectedScene: Pair<AiSceneType, Float> = when {
+            avgLuma < FRONT_LOW_LIGHT_LUMA_THRESHOLD -> AiSceneType.MALAM to 0.88f
+            portraitHit != null -> AiSceneType.POTRET to portraitHit.confidence
+            else -> AiSceneType.UMUM to (topLabel?.confidence ?: 0f)
+        }
+
+        val stabilized = stabilizeScene(
+            detected = rawDetectedScene.first,
+            immediateOverride = false
+        )
+
+        return AiLiveSceneResult(
+            scene = stabilized,
+            confidence = rawDetectedScene.second,
+            hasStrongDocumentText = false,
+            detectedLineCount = 0,
+            previewTextSnippet = "",
+            averageLuma = avgLuma,
+            rawTopLabel = rawTopLabelText
+        )
+    }
+
+    private fun evaluateRearFrame(
         visionText: Text?,
         labels: List<ImageLabel>,
         avgLuma: Int
@@ -232,6 +304,7 @@ class AiSceneAnalyzer(
 
     companion object {
         private const val LOW_LIGHT_LUMA_THRESHOLD = 46
+        private const val FRONT_LOW_LIGHT_LUMA_THRESHOLD = 54
 
         private val DOCUMENT_KEYWORDS = listOf(
             "paper", "document", "receipt", "book", "newspaper", "letter", "poster", "text", "handwriting", "notebook"
@@ -243,7 +316,7 @@ class AiSceneAnalyzer(
             "sky", "cloud", "mountain", "tree", "plant", "flower", "forest", "beach", "sea", "river", "nature", "landscape", "sunset", "garden"
         )
         private val PORTRAIT_KEYWORDS = listOf(
-            "person", "face", "selfie", "smile", "portrait", "eyelash", "hair", "beard"
+            "person", "face", "selfie", "smile", "portrait", "eyelash", "hair", "beard", "human"
         )
         private val NIGHT_KEYWORDS = listOf(
             "night", "dark", "neon", "fireworks", "moon"

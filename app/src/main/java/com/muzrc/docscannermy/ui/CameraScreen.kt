@@ -38,11 +38,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.FaceRetouchingNatural
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
@@ -128,7 +130,7 @@ fun CameraScreen(
     onToggleGrid: () -> Unit,
     onToggleAiCamera: () -> Unit,
     onCycleExtensionMode: () -> Unit,
-    onExtensionResolved: (CameraExtensionOption, List<CameraExtensionOption>) -> Unit,
+    onExtensionResolved: (CameraExtensionOption, List<CameraExtensionOption>, List<CameraExtensionOption>) -> Unit,
     onLiveSceneDetected: (AiLiveSceneResult) -> Unit,
     onToggleFacing: () -> Unit,
     onZoomChanged: (Float) -> Unit,
@@ -281,12 +283,13 @@ fun CameraScreen(
                 }
             )
 
-            // Ikat CameraX (Kualiti Maksimum + Resolusi Tertinggi + JPEG 95%) + Extensions + AiSceneAnalyzer
+            // Ikat CameraX (Kualiti Maksimum + Resolusi Tertinggi + JPEG 95%) + Extensions (Depan & Belakang) + AiSceneAnalyzer
             DisposableEffect(
                 lifecycleOwner,
                 previewViewRef,
                 uiState.useFrontCamera,
                 settings.preferredExtensionMode,
+                settings.preferredFrontExtensionMode,
                 settings.aiCameraEnabled
             ) {
                 val pv = previewViewRef
@@ -295,13 +298,13 @@ fun CameraScreen(
                 val analyzer = AiSceneAnalyzer(
                     minIntervalMs = 700L,
                     isAnalysisEnabled = {
-                        // Hentikan analisis bingkai semasa shutter atau zum digital tinggi (>= 3x) demi ketajaman
+                        // Aktif untuk kamera depan & belakang; henti seketika semasa shutter atau zum tinggi (>= 3x)
                         latestAiEnabled &&
-                            !latestUseFront &&
                             latestMode == CaptureMode.CAMERA &&
                             !latestIsCapturing &&
                             latestZoomRatio < 3.0f
                     },
+                    isFrontCamera = { latestUseFront },
                     onResult = { sceneResult ->
                         ContextCompat.getMainExecutor(context).execute {
                             latestOnSceneDetected(sceneResult)
@@ -320,30 +323,39 @@ fun CameraScreen(
                                 if (disposed) return@runCatching
                                 cameraProvider = provider
 
-                                val baseSelector = if (uiState.useFrontCamera) {
+                                val isFront = uiState.useFrontCamera
+                                val baseSelector = if (isFront) {
                                     CameraSelector.DEFAULT_FRONT_CAMERA
                                 } else {
                                     CameraSelector.DEFAULT_BACK_CAMERA
                                 }
 
-                                val extManager = if (!uiState.useFrontCamera) {
-                                    CameraExtensionsHelper.getExtensionsManager(context, provider)
-                                } else {
-                                    null
-                                }
+                                val extManager = CameraExtensionsHelper.getExtensionsManager(context, provider)
                                 if (disposed) return@runCatching
 
-                                val desiredExt = if (uiState.useFrontCamera) {
-                                    CameraExtensionOption.NORMAL
+                                val rearSupported = CameraExtensionsHelper.querySupportedModes(
+                                    extensionsManager = extManager,
+                                    baseSelector = CameraSelector.DEFAULT_BACK_CAMERA,
+                                    isFrontCamera = false
+                                )
+                                val frontSupported = CameraExtensionsHelper.querySupportedModes(
+                                    extensionsManager = extManager,
+                                    baseSelector = CameraSelector.DEFAULT_FRONT_CAMERA,
+                                    isFrontCamera = true
+                                )
+
+                                val desiredExt = if (isFront) {
+                                    settings.preferredFrontExtensionMode
                                 } else {
                                     settings.preferredExtensionMode
                                 }
                                 val resolved = CameraExtensionsHelper.resolveCameraSelector(
                                     extensionsManager = extManager,
                                     baseSelector = baseSelector,
-                                    desiredMode = desiredExt
+                                    desiredMode = desiredExt,
+                                    isFrontCamera = isFront
                                 )
-                                latestOnExtensionResolved(resolved.activeMode, resolved.supportedModes)
+                                latestOnExtensionResolved(resolved.activeMode, rearSupported, frontSupported)
 
                                 val preview = Preview.Builder().build().also {
                                     it.surfaceProvider = pv.surfaceProvider
@@ -360,7 +372,7 @@ fun CameraScreen(
                                     .setFlashMode(uiState.flashMode.toImageCaptureFlashMode())
                                     .build()
 
-                                val imageAnalysis = if (settings.aiCameraEnabled && !uiState.useFrontCamera) {
+                                val imageAnalysis = if (settings.aiCameraEnabled) {
                                     ImageAnalysis.Builder()
                                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                         .build()
@@ -382,7 +394,7 @@ fun CameraScreen(
                                     }.recoverCatching { extErr ->
                                         AppErrorLogger.logWarn(
                                             "CAMERA_BIND",
-                                            "Mod ${resolved.activeMode} tidak serasi dengan ImageAnalysis; guna tanpa analisis atau kamera normal.",
+                                            "Mod ${resolved.activeMode} tidak serasi dengan ImageAnalysis; guna sambungan perkakasan tanpa analisis atau kamera normal.",
                                             extErr
                                         )
                                         provider.unbindAll()
@@ -401,6 +413,24 @@ fun CameraScreen(
                                                 capture
                                             )
                                         }
+                                    }.recoverCatching { fallbackErr ->
+                                        AppErrorLogger.logWarn(
+                                            "CAMERA_BIND",
+                                            "Gagal mengikat mod ${resolved.activeMode}; kembali ke kamera normal.",
+                                            fallbackErr
+                                        )
+                                        provider.unbindAll()
+                                        latestOnExtensionResolved(
+                                            CameraExtensionOption.NORMAL,
+                                            rearSupported,
+                                            frontSupported
+                                        )
+                                        provider.bindToLifecycle(
+                                            lifecycleOwner,
+                                            baseSelector,
+                                            preview,
+                                            capture
+                                        )
                                     }.getOrThrow()
                                 } else {
                                     runCatching {
@@ -414,7 +444,8 @@ fun CameraScreen(
                                         provider.unbindAll()
                                         latestOnExtensionResolved(
                                             CameraExtensionOption.NORMAL,
-                                            resolved.supportedModes
+                                            rearSupported,
+                                            frontSupported
                                         )
                                         provider.bindToLifecycle(
                                             lifecycleOwner,
@@ -543,7 +574,9 @@ fun CameraScreen(
                                 )
                             }
                         }
+                    }
 
+                    if (hasCameraPermission) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = if (settings.aiCameraEnabled) {
@@ -709,8 +742,13 @@ fun CameraScreen(
                 }
             }
 
-            // Baris pemilih CameraX Extensions (Auto / HDR / Malam) jika disokong peranti
-            if (hasCameraPermission && !uiState.useFrontCamera && uiState.supportedExtensionModes.size > 1) {
+            // Baris pemilih CameraX Extensions (Auto / Bokeh / Wajah Halus / HDR / Malam) untuk kamera belakang & depan
+            val activeCameraSupportedExtensions = if (uiState.useFrontCamera) {
+                uiState.supportedFrontExtensionModes
+            } else {
+                uiState.supportedExtensionModes
+            }
+            if (hasCameraPermission && activeCameraSupportedExtensions.size > 1) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
@@ -733,6 +771,8 @@ fun CameraScreen(
                                 imageVector = when (uiState.activeExtensionMode) {
                                     CameraExtensionOption.HDR -> Icons.Rounded.HdrOn
                                     CameraExtensionOption.NIGHT -> Icons.Rounded.NightsStay
+                                    CameraExtensionOption.BOKEH -> Icons.Rounded.BlurOn
+                                    CameraExtensionOption.FACE_RETOUCH -> Icons.Rounded.FaceRetouchingNatural
                                     else -> Icons.Rounded.AutoAwesome
                                 },
                                 contentDescription = "Mod Sambungan Kamera",
@@ -740,7 +780,11 @@ fun CameraScreen(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "Mod: ${uiState.activeExtensionMode.label}",
+                                text = if (uiState.useFrontCamera) {
+                                    "Swafoto: ${uiState.activeExtensionMode.label}"
+                                } else {
+                                    "Mod: ${uiState.activeExtensionMode.label}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
@@ -770,10 +814,10 @@ fun CameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Paparan AI Scene Langsung (diutamakan bila tidak dalam zum digital tinggi)
-            if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission && settings.aiCameraEnabled && !uiState.useFrontCamera && uiState.zoomRatio < 3.0f) {
+            // Paparan AI Scene Langsung untuk kamera belakang & depan (diutamakan bila tidak dalam zum digital tinggi)
+            if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission && settings.aiCameraEnabled && uiState.zoomRatio < 3.0f) {
                 val live = uiState.liveScene
-                if (live.hasStrongDocumentText || live.scene == AiSceneType.DOKUMEN) {
+                if (!uiState.useFrontCamera && (live.hasStrongDocumentText || live.scene == AiSceneType.DOKUMEN)) {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = Color(0xFF0F766E).copy(alpha = 0.94f),
@@ -841,7 +885,11 @@ fun CameraScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "AI • ${live.scene.label}",
+                                text = if (uiState.useFrontCamera) {
+                                    "AI Swafoto • ${live.scene.label}"
+                                } else {
+                                    "AI • ${live.scene.label}"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White

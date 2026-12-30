@@ -76,6 +76,7 @@ import com.muzrc.docscannermy.ui.theme.DocScannerColors
 fun SettingsScreen(
     settings: AppSettings,
     supportedExtensions: List<CameraExtensionOption>,
+    supportedFrontExtensions: List<CameraExtensionOption>,
     isTestingByokKey: Boolean,
     byokTestStatus: String?,
     byokTestIsSuccess: Boolean,
@@ -90,6 +91,7 @@ fun SettingsScreen(
     onToggleAiCamera: (Boolean) -> Unit,
     onToggleAiPhotoEnhance: (Boolean) -> Unit,
     onSelectExtensionMode: (CameraExtensionOption) -> Unit,
+    onSelectFrontExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectDefaultMode: (CaptureMode) -> Unit,
     onSelectDefaultFilter: (ImageFilterMode) -> Unit,
     onSelectQuality: (CompressQuality) -> Unit,
@@ -160,27 +162,27 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "AI Kamera & Mod HDR/Malam",
+                            text = "AI Kamera Depan & Belakang",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
                     SettingsSwitchRow(
-                        title = "AI Kamera Langsung (Luar Talian)",
-                        subtitle = "Auto-kesan teks/dokumen & adegan (Makanan, Landskap, Malam, Potret) setiap 0.7 saat",
+                        title = "AI Kamera Langsung (Depan & Belakang)",
+                        subtitle = "Auto-kesan dokumen/adegan di belakang serta Potret & Cahaya Malap pada kamera depan",
                         checked = settings.aiCameraEnabled,
                         onCheckedChange = onToggleAiCamera
                     )
                     SettingsSwitchRow(
-                        title = "Penambahbaik Warna Foto AI",
-                        subtitle = "Laraskan warna & kecerahan automatik mengikut adegan apabila menangkap foto",
+                        title = "Penambahbaik Warna & Swafoto AI",
+                        subtitle = "Laraskan warna adegan dan cerahkan swafoto cahaya malap secara semula jadi",
                         checked = settings.aiPhotoEnhanceEnabled,
                         onCheckedChange = onToggleAiPhotoEnhance
                     )
 
                     Text(
-                        text = "Mod Sambungan Kamera (CameraX Extensions)",
+                        text = "Mod Kamera Belakang (CameraX Extensions)",
                         style = MaterialTheme.typography.labelLarge
                     )
                     Row(
@@ -198,8 +200,36 @@ fun SettingsScreen(
                             )
                         }
                     }
+
                     Text(
-                        text = "Jika perkakasan telefon tidak membuka mod HDR atau Malam kepada aplikasi luar, kamera akan guna mod Normal secara selamat.",
+                        text = "Mod Kamera Depan / Swafoto (Bokeh & Wajah Halus)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            CameraExtensionOption.NORMAL,
+                            CameraExtensionOption.AUTO,
+                            CameraExtensionOption.BOKEH,
+                            CameraExtensionOption.FACE_RETOUCH,
+                            CameraExtensionOption.HDR,
+                            CameraExtensionOption.NIGHT
+                        ).forEach { option ->
+                            val isSupported = option == CameraExtensionOption.NORMAL || option in supportedFrontExtensions
+                            FilterChip(
+                                selected = settings.preferredFrontExtensionMode == option,
+                                onClick = { onSelectFrontExtensionMode(option) },
+                                label = {
+                                    Text(if (isSupported) option.label else "${option.label} (N/A)")
+                                }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Mod bertanda (N/A) bermaksud perkakasan pengeluar telefon tidak membukanya kepada aplikasi luar; kamera akan jatuh ke mod selamat secara automatik.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

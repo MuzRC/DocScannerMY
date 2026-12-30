@@ -96,6 +96,7 @@ data class CameraUiState(
     val liveScene: AiLiveSceneResult = AiLiveSceneResult(),
     val activeExtensionMode: CameraExtensionOption = CameraExtensionOption.NORMAL,
     val supportedExtensionModes: List<CameraExtensionOption> = listOf(CameraExtensionOption.NORMAL),
+    val supportedFrontExtensionModes: List<CameraExtensionOption> = listOf(CameraExtensionOption.NORMAL),
     val lastCapturedUri: Uri? = null,
     val lastCapturedBitmap: Bitmap? = null,
     val editor: ActiveScanEditorState = ActiveScanEditorState(),
@@ -183,7 +184,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 useFrontCamera = nextFront,
                 flashMode = if (nextFront) CameraFlashMode.OFF else it.flashMode,
                 zoomRatio = 1f,
-                liveScene = if (nextFront) AiLiveSceneResult() else it.liveScene
+                liveScene = AiLiveSceneResult()
             )
         }
     }
@@ -210,24 +211,36 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onCameraExtensionResolved(
         active: CameraExtensionOption,
-        supported: List<CameraExtensionOption>
+        rearSupported: List<CameraExtensionOption>,
+        frontSupported: List<CameraExtensionOption>
     ) {
         _uiState.update {
             it.copy(
                 activeExtensionMode = active,
-                supportedExtensionModes = supported.ifEmpty { listOf(CameraExtensionOption.NORMAL) }
+                supportedExtensionModes = rearSupported.ifEmpty { listOf(CameraExtensionOption.NORMAL) },
+                supportedFrontExtensionModes = frontSupported.ifEmpty { listOf(CameraExtensionOption.NORMAL) }
             )
         }
     }
 
     fun cycleSupportedExtensionMode() {
-        val supported = _uiState.value.supportedExtensionModes
+        val isFront = _uiState.value.useFrontCamera
+        val supported = if (isFront) {
+            _uiState.value.supportedFrontExtensionModes
+        } else {
+            _uiState.value.supportedExtensionModes
+        }
         if (supported.size <= 1) return
         val currentIdx = supported.indexOf(_uiState.value.activeExtensionMode).coerceAtLeast(0)
         val next = supported[(currentIdx + 1) % supported.size]
-        settingsStore.setPreferredExtensionMode(next)
+        if (isFront) {
+            settingsStore.setPreferredFrontExtensionMode(next)
+        } else {
+            settingsStore.setPreferredExtensionMode(next)
+        }
         viewModelScope.launch {
-            _events.emit(UiEvent.ShowMessage("Mod kamera: ${next.label}"))
+            val camLabel = if (isFront) "Kamera depan" else "Kamera belakang"
+            _events.emit(UiEvent.ShowMessage("$camLabel: ${next.label}"))
         }
     }
 
@@ -265,24 +278,26 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
             return
         }
 
-        val detectedScene = if (settings.aiCameraEnabled && !_uiState.value.useFrontCamera) {
+        val isFront = _uiState.value.useFrontCamera
+        val detectedScene = if (settings.aiCameraEnabled) {
             _uiState.value.liveScene.scene
         } else {
             AiSceneType.UMUM
         }
-        val capturedZoom = if (_uiState.value.useFrontCamera) 1f else _uiState.value.zoomRatio
+        val capturedZoom = if (isFront) 1f else _uiState.value.zoomRatio
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
                 val applySceneColor = settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled
-                val isZoomedSharpen = capturedZoom >= AiPhotoEnhancer.ZOOM_SHARPEN_THRESHOLD
+                val isZoomedSharpen = !isFront && capturedZoom >= AiPhotoEnhancer.ZOOM_SHARPEN_THRESHOLD
                 val enhancedBytes = if (applySceneColor || isZoomedSharpen) {
                     AiPhotoEnhancer.enhanceCapturedPhotoIfNeeded(
                         sourceFile = tempFile,
                         scene = detectedScene,
                         zoomRatio = capturedZoom,
                         applySceneColor = applySceneColor,
+                        isFrontCamera = isFront,
                         jpegQuality = if (isZoomedSharpen) 95 else 92
                     ).getOrNull()
                 } else {
@@ -293,13 +308,17 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     CameraGalleryHelper.saveJpegToGallery(
                         context = app,
                         jpegBytes = enhancedBytes,
-                        filePrefix = if (isZoomedSharpen) "CAM_HD" else "CAM_AI"
+                        filePrefix = when {
+                            isFront -> "SELFIE_AI"
+                            isZoomedSharpen -> "CAM_HD"
+                            else -> "CAM_AI"
+                        }
                     )
                 } else {
                     CameraGalleryHelper.saveFileToGallery(
                         context = app,
                         sourceFile = tempFile,
-                        filePrefix = "CAM"
+                        filePrefix = if (isFront) "SELFIE" else "CAM"
                     )
                 }
 
@@ -316,6 +335,8 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                     val zoomLabel = String.format(Locale.ENGLISH, "%.1fx", capturedZoom)
                     val toastText = when {
+                        enhancedBytes != null && isFront ->
+                            "Swafoto AI (${detectedScene.label}) disimpan ke Galeri"
                         enhancedBytes != null && isZoomedSharpen && applySceneColor && detectedScene != AiSceneType.UMUM ->
                             "Foto Zum $zoomLabel • AI (${detectedScene.label}) disimpan ke Galeri"
                         enhancedBytes != null && isZoomedSharpen ->
@@ -924,6 +945,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
     fun setScannerPageLimit(limit: Int) = settingsStore.setScannerPageLimit(limit)
     fun setAiPhotoEnhanceEnabled(enabled: Boolean) = settingsStore.setAiPhotoEnhanceEnabled(enabled)
     fun setPreferredExtensionMode(option: CameraExtensionOption) = settingsStore.setPreferredExtensionMode(option)
+    fun setPreferredFrontExtensionMode(option: CameraExtensionOption) = settingsStore.setPreferredFrontExtensionMode(option)
 
     fun setAiCameraEnabled(enabled: Boolean) {
         settingsStore.setAiCameraEnabled(enabled)

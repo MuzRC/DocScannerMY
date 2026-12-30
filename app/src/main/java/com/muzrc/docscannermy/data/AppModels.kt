@@ -90,7 +90,9 @@ enum class CameraExtensionOption(val label: String) {
     NORMAL("Normal"),
     AUTO("AI Auto"),
     HDR("HDR"),
-    NIGHT("Malam");
+    NIGHT("Malam"),
+    BOKEH("Bokeh"),
+    FACE_RETOUCH("Wajah Halus");
 
     companion object {
         fun fromName(name: String?): CameraExtensionOption =
@@ -134,7 +136,8 @@ data class AppSettings(
     val scannerPageLimit: Int = 5,
     val aiCameraEnabled: Boolean = true,
     val aiPhotoEnhanceEnabled: Boolean = true,
-    val preferredExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO
+    val preferredExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO,
+    val preferredFrontExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO
 ) {
     val hasByokApiKey: Boolean
         get() = geminiApiKey.trim().length >= 16
