@@ -414,7 +414,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 )
             }
 
-            if (runOcrImmediately) {
+            if (runOcrImmediately && settings.textOcrEnabled && settings.autoRunOcrAfterScan) {
                 runOcrOnEditor(forceMode = null)
             }
         }
@@ -553,6 +553,15 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         val editor = _uiState.value.editor
         val targetBitmap = editor.currentPreviewBitmap ?: return
         val settings = settingsStore.current
+
+        if (!settings.textOcrEnabled) {
+            viewModelScope.launch {
+                _events.emit(
+                    UiEvent.ShowMessage("Fungsi Baca Teks (OCR) dimatikan. Aktifkan dalam Tetapan.")
+                )
+            }
+            return
+        }
 
         if (forceMode == OcrEngineMode.AI_BYOK_UTAMA && !settings.hasByokApiKey) {
             viewModelScope.launch {
@@ -897,6 +906,17 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
     fun setDefaultCaptureMode(mode: CaptureMode) = settingsStore.setDefaultCaptureMode(mode)
     fun setDefaultFilterMode(mode: ImageFilterMode) = settingsStore.setDefaultFilterMode(mode)
     fun setCompressQuality(quality: CompressQuality) = settingsStore.setCompressQuality(quality)
+    fun setTextOcrEnabled(enabled: Boolean) {
+        settingsStore.setTextOcrEnabled(enabled)
+        viewModelScope.launch {
+            _events.emit(
+                UiEvent.ShowMessage(
+                    if (enabled) "Fungsi Baca Teks (OCR) diaktifkan." else "Fungsi Baca Teks (OCR) dimatikan."
+                )
+            )
+        }
+    }
+    fun setAutoRunOcrAfterScan(enabled: Boolean) = settingsStore.setAutoRunOcrAfterScan(enabled)
     fun setOcrEngineMode(mode: OcrEngineMode) = settingsStore.setOcrEngineMode(mode)
     fun setAutoSaveToGallery(enabled: Boolean) = settingsStore.setAutoSaveToGallery(enabled)
     fun setAutoCopyExtractedText(enabled: Boolean) = settingsStore.setAutoCopyExtractedText(enabled)

@@ -388,7 +388,9 @@ fun ScanResultScreen(
                 }
             }
 
-            // 2. Kad Pengecaman Teks (OCR Luar Talian + Naik Taraf AI BYOK)
+            // 2. Kad Pengecaman Teks (OCR) & Tindakan AI Pintar (dipaparkan jika diaktifkan di Tetapan)
+            val showOcrSection = settings.textOcrEnabled || editor.ocrText.isNotBlank()
+            if (showOcrSection) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -664,6 +666,38 @@ fun ScanResultScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Fungsi Baca Teks (OCR) Dimatikan",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Aktifkan dalam Tetapan jika mahu ekstrak atau salin teks daripada dokumen.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = onOpenSettingsForByok) {
+                            Text("Tetapan")
                         }
                     }
                 }

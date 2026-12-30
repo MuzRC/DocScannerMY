@@ -801,7 +801,7 @@ fun CameraScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (live.previewTextSnippet.isNotBlank()) {
+                                if (settings.textOcrEnabled && live.previewTextSnippet.isNotBlank()) {
                                     Text(
                                         text = live.previewTextSnippet,
                                         style = MaterialTheme.typography.labelSmall,
@@ -925,10 +925,13 @@ fun CameraScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = if (settings.hasByokApiKey) {
-                                "Text Scanner Upgrade • Auto 4 Bucu + OCR & AI BYOK"
-                            } else {
-                                "Text Scanner Upgrade • Auto 4 Bucu + OCR Luar Talian"
+                            text = when {
+                                !settings.textOcrEnabled ->
+                                    "Text Scanner Upgrade • Auto 4 Bucu & Lurus Dokumen"
+                                settings.hasByokApiKey ->
+                                    "Text Scanner Upgrade • Auto 4 Bucu + Baca Teks & AI BYOK"
+                                else ->
+                                    "Text Scanner Upgrade • Auto 4 Bucu + Baca Teks Offline"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFCCFBF1)

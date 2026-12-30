@@ -124,6 +124,8 @@ data class AppSettings(
     val defaultCaptureMode: CaptureMode = CaptureMode.CAMERA,
     val defaultFilterMode: ImageFilterMode = ImageFilterMode.ASAL,
     val compressQuality: CompressQuality = CompressQuality.SEIMBANG,
+    val textOcrEnabled: Boolean = false,
+    val autoRunOcrAfterScan: Boolean = true,
     val ocrEngineMode: OcrEngineMode = OcrEngineMode.HIBRID_BYOK,
     val geminiApiKey: String = "",
     val autoSaveToGallery: Boolean = true,

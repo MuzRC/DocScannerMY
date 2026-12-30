@@ -28,6 +28,8 @@ class SettingsStore(context: Context) {
             defaultCaptureMode = CaptureMode.fromName(prefs.getString(KEY_CAPTURE_MODE, null)),
             defaultFilterMode = ImageFilterMode.fromName(prefs.getString(KEY_FILTER_MODE, null)),
             compressQuality = CompressQuality.fromName(prefs.getString(KEY_QUALITY, null)),
+            textOcrEnabled = prefs.getBoolean(KEY_TEXT_OCR_ENABLED, false),
+            autoRunOcrAfterScan = prefs.getBoolean(KEY_AUTO_RUN_OCR, true),
             ocrEngineMode = OcrEngineMode.fromName(prefs.getString(KEY_OCR_ENGINE, null)),
             geminiApiKey = prefs.getString(KEY_GEMINI_API_KEY, "")?.trim().orEmpty(),
             autoSaveToGallery = prefs.getBoolean(KEY_AUTO_SAVE_GALLERY, true),
@@ -57,6 +59,16 @@ class SettingsStore(context: Context) {
 
     fun setCompressQuality(quality: CompressQuality) {
         prefs.edit().putString(KEY_QUALITY, quality.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setTextOcrEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TEXT_OCR_ENABLED, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAutoRunOcrAfterScan(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_RUN_OCR, enabled).apply()
         _settingsFlow.value = readSettings()
     }
 
@@ -116,6 +128,8 @@ class SettingsStore(context: Context) {
         private const val KEY_CAPTURE_MODE = "default_capture_mode"
         private const val KEY_FILTER_MODE = "default_filter_mode"
         private const val KEY_QUALITY = "compress_quality"
+        private const val KEY_TEXT_OCR_ENABLED = "text_ocr_enabled"
+        private const val KEY_AUTO_RUN_OCR = "auto_run_ocr_after_scan"
         private const val KEY_OCR_ENGINE = "ocr_engine_mode"
         private const val KEY_GEMINI_API_KEY = "byok_gemini_api_key"
         private const val KEY_AUTO_SAVE_GALLERY = "auto_save_gallery"

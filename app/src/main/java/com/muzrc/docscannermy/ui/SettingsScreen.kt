@@ -84,6 +84,8 @@ fun SettingsScreen(
     onSaveByokKey: (String) -> Unit,
     onTestByokKey: (String) -> Unit,
     onClearByokKey: () -> Unit,
+    onToggleTextOcr: (Boolean) -> Unit,
+    onToggleAutoRunOcr: (Boolean) -> Unit,
     onSelectOcrEngine: (OcrEngineMode) -> Unit,
     onToggleAiCamera: (Boolean) -> Unit,
     onToggleAiPhotoEnhance: (Boolean) -> Unit,
@@ -204,7 +206,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Kad AI OCR BYOK (Bring Your Own Key)
+            // 2. Kad Pilihan Fungsi Baca Teks (OCR) & AI BYOK
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -229,24 +231,24 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "AI OCR & Pintar — BYOK",
+                                text = "Baca Teks (OCR) & AI BYOK",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (settings.hasByokApiKey) {
+                            color = if (settings.textOcrEnabled) {
                                 DocScannerColors.EmeraldOk.copy(alpha = 0.18f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
                             }
                         ) {
                             Text(
-                                text = if (settings.hasByokApiKey) "Aktif" else "Tiada Kunci",
+                                text = if (settings.textOcrEnabled) "Aktif" else "Mati",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (settings.hasByokApiKey) {
+                                color = if (settings.textOcrEnabled) {
                                     DocScannerColors.EmeraldOk
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -256,145 +258,173 @@ fun SettingsScreen(
                         }
                     }
 
-                    Text(
-                        text = "Masukkan kunci API Google AI Studio anda sendiri (BYOK) untuk bacaan teks halus/tulisan tangan serta tindakan Terjemah, Ringkas & Susun Resit. Kunci disimpan 100% setempat dalam telefon.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    SettingsSwitchRow(
+                        title = "Aktifkan Fungsi Baca Teks (OCR)",
+                        subtitle = "Jika dimatikan, Text Scanner hanya fokus imbas gambar & PDF dokumen yang bersih tanpa panel baca teks.",
+                        checked = settings.textOcrEnabled,
+                        onCheckedChange = onToggleTextOcr
                     )
 
-                    OutlinedTextField(
-                        value = apiKeyInput,
-                        onValueChange = { apiKeyInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Kunci API Google AI Studio") },
-                        placeholder = { Text("AIzaSy...") },
-                        visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            Row {
-                                IconButton(
-                                    onClick = {
-                                        val clipText = clipboard.getText()?.text?.trim().orEmpty()
-                                        if (clipText.isNotEmpty()) apiKeyInput = clipText
-                                    }
-                                ) {
-                                    Icon(Icons.Rounded.ContentPaste, contentDescription = "Tampal")
-                                }
-                                IconButton(onClick = { showApiKey = !showApiKey }) {
-                                    Icon(
-                                        imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = "Tunjuk/Sembunyi"
-                                    )
-                                }
-                            }
-                        }
-                    )
+                    if (settings.textOcrEnabled) {
+                        SettingsSwitchRow(
+                            title = "Auto Baca Teks Selepas Imbas",
+                            subtitle = "Jalankan pengecaman teks secara automatik sebaik dokumen diimbas atau diimport",
+                            checked = settings.autoRunOcrAfterScan,
+                            onCheckedChange = onToggleAutoRunOcr
+                        )
 
-                    if (settings.hasByokApiKey) {
+                        SettingsSwitchRow(
+                            title = "Auto Salin Teks OCR",
+                            subtitle = "Salin teks automatik ke papan keratan selepas bacaan teks berjaya",
+                            checked = settings.autoCopyExtractedText,
+                            onCheckedChange = onToggleAutoCopyText
+                        )
+
                         Text(
-                            text = "Kunci tersimpan: ${FormatUtils.maskApiKey(settings.geminiApiKey)}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Kunci API Google AI Studio (BYOK — Pilihan)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Masukkan kunci API sendiri untuk bacaan teks halus/tulisan tangan serta tindakan Terjemah, Ringkas & Susun Resit. Kunci disimpan 100% setempat dalam telefon.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { onSaveByokKey(apiKeyInput) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Simpan")
-                        }
-                        FilledTonalButton(
-                            onClick = { onTestByokKey(apiKeyInput) },
-                            enabled = !isTestingByokKey && apiKeyInput.trim().isNotEmpty(),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            if (isTestingByokKey) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
+                        OutlinedTextField(
+                            value = apiKeyInput,
+                            onValueChange = { apiKeyInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Kunci API Google AI Studio") },
+                            placeholder = { Text("AIzaSy...") },
+                            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            val clipText = clipboard.getText()?.text?.trim().orEmpty()
+                                            if (clipText.isNotEmpty()) apiKeyInput = clipText
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.ContentPaste, contentDescription = "Tampal")
+                                    }
+                                    IconButton(onClick = { showApiKey = !showApiKey }) {
+                                        Icon(
+                                            imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = "Tunjuk/Sembunyi"
+                                        )
+                                    }
+                                }
                             }
-                            Text("Uji Kunci")
-                        }
+                        )
+
                         if (settings.hasByokApiKey) {
-                            IconButton(
-                                onClick = {
-                                    apiKeyInput = ""
-                                    onClearByokKey()
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Delete,
-                                    contentDescription = "Padam Kunci",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            Text(
+                                text = "Kunci tersimpan: ${FormatUtils.maskApiKey(settings.geminiApiKey)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    }
 
-                    byokTestStatus?.let { status ->
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (byokTestIsSuccess) {
-                                DocScannerColors.EmeraldOk.copy(alpha = 0.16f)
-                            } else {
-                                DocScannerColors.AmberWarn.copy(alpha = 0.16f)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (byokTestIsSuccess) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = DocScannerColors.EmeraldOk,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Text(
-                                    text = status,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Mod Enjin OCR",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    OcrEngineMode.entries.forEach { mode ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            RadioButton(
-                                selected = settings.ocrEngineMode == mode,
-                                onClick = { onSelectOcrEngine(mode) }
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
+                            Button(
+                                onClick = { onSaveByokKey(apiKeyInput) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Simpan")
+                            }
+                            FilledTonalButton(
+                                onClick = { onTestByokKey(apiKeyInput) },
+                                enabled = !isTestingByokKey && apiKeyInput.trim().isNotEmpty(),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (isTestingByokKey) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                }
+                                Text("Uji Kunci")
+                            }
+                            if (settings.hasByokApiKey) {
+                                IconButton(
+                                    onClick = {
+                                        apiKeyInput = ""
+                                        onClearByokKey()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Delete,
+                                        contentDescription = "Padam Kunci",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+
+                        byokTestStatus?.let { status ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (byokTestIsSuccess) {
+                                    DocScannerColors.EmeraldOk.copy(alpha = 0.16f)
+                                } else {
+                                    DocScannerColors.AmberWarn.copy(alpha = 0.16f)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (byokTestIsSuccess) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = DocScannerColors.EmeraldOk,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = status,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Mod Enjin OCR",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        OcrEngineMode.entries.forEach { mode ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = settings.ocrEngineMode == mode,
+                                    onClick = { onSelectOcrEngine(mode) }
                                 )
-                                Text(
-                                    text = mode.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = mode.subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -467,12 +497,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsSwitchRow(
-                        title = "Auto Salin Teks OCR",
-                        subtitle = "Salin teks automatik ke papan keratan selepas imbasan",
-                        checked = settings.autoCopyExtractedText,
-                        onCheckedChange = onToggleAutoCopyText
-                    )
                     SettingsSwitchRow(
                         title = "Papar Grid Kamera",
                         subtitle = "Bantu meluruskan teks & dokumen semasa menangkap gambar",

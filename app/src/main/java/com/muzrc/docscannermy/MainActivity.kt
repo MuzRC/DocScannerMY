@@ -311,6 +311,8 @@ class MainActivity : ComponentActivity() {
                             onSaveByokKey = { viewModel.saveByokApiKey(it) },
                             onTestByokKey = { viewModel.testByokApiKey(it) },
                             onClearByokKey = { viewModel.clearByokApiKey() },
+                            onToggleTextOcr = { viewModel.setTextOcrEnabled(it) },
+                            onToggleAutoRunOcr = { viewModel.setAutoRunOcrAfterScan(it) },
                             onSelectOcrEngine = { viewModel.setOcrEngineMode(it) },
                             onToggleAiCamera = { viewModel.setAiCameraEnabled(it) },
                             onToggleAiPhotoEnhance = { viewModel.setAiPhotoEnhanceEnabled(it) },
