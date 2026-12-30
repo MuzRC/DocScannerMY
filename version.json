@@ -1,11 +1,11 @@
 {
-  "latestVersion": "1.0.7",
-  "versionName": "1.0.7",
-  "versionCode": 7,
-  "fileName": "DocScannerMY-v1.0.7-signed.apk",
-  "size": 45433912,
-  "sha256": "3e2a126723eb86587bbfd873a91310d53d69e18b71bcf58314baa53fea9e6ee9",
+  "latestVersion": "1.0.10",
+  "versionName": "1.0.10",
+  "versionCode": 10,
+  "fileName": "DocScannerMY-v1.0.10-signed.apk",
+  "size": 90396615,
+  "sha256": "d6db399dea1a0468f5e259dae1bb0c21376f3cc1d88cc94dc126e85cbbdb19d6",
   "updatedAt": "2026-12-30",
-  "releaseNotes": "- Tambah pintasan pantas pada tetingkap tetapan telefon untuk mula mengimbas teks dengan lebih cepat.\n- Kini anda boleh berkongsi gambar terus ke aplikasi untuk proses pengecaman teks dengan lebih mudah.",
-  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.7/DocScannerMY-v1.0.7-signed.apk"
+  "releaseNotes": "- feat: fasa 5b integrasi ui ai kamera, mod hdr malam, dan tindakan pintar byok",
+  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.10/DocScannerMY-v1.0.10-signed.apk"
 }
