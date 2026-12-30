@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_text_scan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_text_scan"
+        android:shortcutShortLabel="@string/shortcut_text_scan_short"
+        android:shortcutLongLabel="@string/shortcut_text_scan_long">
+        <intent
+            android:action="com.muzrc.docscannermy.ACTION_QUICK_TEXT_SCAN"
+            android:targetPackage="com.muzrc.docscannermy"
+            android:targetClass="com.muzrc.docscannermy.MainActivity" />
+    </shortcut>
+</shortcuts>

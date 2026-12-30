@@ -1,0 +1,23 @@
+# Gradle & Build
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# Keystore & Secrets
+*.jks
+*.keystore
+release.keystore
+
+# Temporary CI outputs
+clean_notes.txt
+release_notes.md

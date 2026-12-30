@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DocScannerMY</string>
+    <string name="shortcut_text_scan_short">Imbas Teks</string>
+    <string name="shortcut_text_scan_long">Buka Text Scanner Upgrade</string>
+</resources>

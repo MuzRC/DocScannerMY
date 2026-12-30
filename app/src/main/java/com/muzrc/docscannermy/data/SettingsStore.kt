@@ -1,0 +1,108 @@
+package com.muzrc.docscannermy.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Storan tetapan setempat (100% private dalam peranti).
+ * Menyimpan kunci API Google AI Studio (BYOK) secara setempat tanpa sebarang hardcode dalam APK.
+ */
+class SettingsStore(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(
+        PREFS_NAME,
+        Context.MODE_PRIVATE
+    )
+
+    private val _settingsFlow = MutableStateFlow(readSettings())
+    val settingsFlow: StateFlow<AppSettings> = _settingsFlow.asStateFlow()
+
+    val current: AppSettings
+        get() = _settingsFlow.value
+
+    private fun readSettings(): AppSettings {
+        return AppSettings(
+            themeMode = AppThemeMode.fromName(prefs.getString(KEY_THEME, null)),
+            defaultCaptureMode = CaptureMode.fromName(prefs.getString(KEY_CAPTURE_MODE, null)),
+            defaultFilterMode = ImageFilterMode.fromName(prefs.getString(KEY_FILTER_MODE, null)),
+            compressQuality = CompressQuality.fromName(prefs.getString(KEY_QUALITY, null)),
+            ocrEngineMode = OcrEngineMode.fromName(prefs.getString(KEY_OCR_ENGINE, null)),
+            geminiApiKey = prefs.getString(KEY_GEMINI_API_KEY, "")?.trim().orEmpty(),
+            autoSaveToGallery = prefs.getBoolean(KEY_AUTO_SAVE_GALLERY, true),
+            autoCopyExtractedText = prefs.getBoolean(KEY_AUTO_COPY_TEXT, false),
+            showCameraGrid = prefs.getBoolean(KEY_SHOW_GRID, true),
+            scannerPageLimit = prefs.getInt(KEY_PAGE_LIMIT, 5).coerceIn(1, 20)
+        )
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_THEME, mode.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setDefaultCaptureMode(mode: CaptureMode) {
+        prefs.edit().putString(KEY_CAPTURE_MODE, mode.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setDefaultFilterMode(mode: ImageFilterMode) {
+        prefs.edit().putString(KEY_FILTER_MODE, mode.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setCompressQuality(quality: CompressQuality) {
+        prefs.edit().putString(KEY_QUALITY, quality.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setOcrEngineMode(mode: OcrEngineMode) {
+        prefs.edit().putString(KEY_OCR_ENGINE, mode.name).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setGeminiApiKey(apiKey: String) {
+        prefs.edit().putString(KEY_GEMINI_API_KEY, apiKey.trim()).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun clearGeminiApiKey() {
+        prefs.edit().remove(KEY_GEMINI_API_KEY).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAutoSaveToGallery(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_SAVE_GALLERY, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAutoCopyExtractedText(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_COPY_TEXT, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setShowCameraGrid(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_GRID, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setScannerPageLimit(limit: Int) {
+        prefs.edit().putInt(KEY_PAGE_LIMIT, limit.coerceIn(1, 20)).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "docscannermy_settings"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_CAPTURE_MODE = "default_capture_mode"
+        private const val KEY_FILTER_MODE = "default_filter_mode"
+        private const val KEY_QUALITY = "compress_quality"
+        private const val KEY_OCR_ENGINE = "ocr_engine_mode"
+        private const val KEY_GEMINI_API_KEY = "byok_gemini_api_key"
+        private const val KEY_AUTO_SAVE_GALLERY = "auto_save_gallery"
+        private const val KEY_AUTO_COPY_TEXT = "auto_copy_text"
+        private const val KEY_SHOW_GRID = "show_camera_grid"
+        private const val KEY_PAGE_LIMIT = "scanner_page_limit"
+    }
+}
