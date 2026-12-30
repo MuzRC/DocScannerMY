@@ -19,6 +19,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Brightness6
@@ -141,6 +144,8 @@ fun CameraScreen(
     onCycleFlash: () -> Unit,
     onToggleGrid: () -> Unit,
     onToggleAiCamera: () -> Unit,
+    onToggleSoftwareBokeh: () -> Unit,
+    onToggleSoftwareNightStack: () -> Unit,
     onCycleExtensionMode: () -> Unit,
     onExtensionResolved: (CameraExtensionOption, List<CameraExtensionOption>, List<CameraExtensionOption>) -> Unit,
     onLiveSceneDetected: (AiLiveSceneResult) -> Unit,
@@ -149,6 +154,7 @@ fun CameraScreen(
     onToggleFacing: () -> Unit,
     onZoomChanged: (Float) -> Unit,
     onPhotoCaptured: (File) -> Unit,
+    onNightBurstCaptured: (List<File>) -> Unit,
     onLaunchTextScanner: () -> Unit,
     onImportFromGallery: () -> Unit,
     onOpenLastPhotoOcr: () -> Unit,
@@ -183,10 +189,14 @@ fun CameraScreen(
     var lastFaceAfY by remember { mutableFloatStateOf(-1f) }
     var lastSmileCaptureAtMs by remember { mutableLongStateOf(0L) }
     var dismissedQrRaw by remember { mutableStateOf<String?>(null) }
+    var nightBurstProgressText by remember { mutableStateOf<String?>(null) }
+    var lastObjAfAtMs by remember { mutableLongStateOf(0L) }
+    var lastObjAfId by remember { mutableStateOf<Int?>(null) }
 
     val latestAiEnabled by rememberUpdatedState(settings.aiCameraEnabled)
     val latestQrEnabled by rememberUpdatedState(settings.aiQrScanEnabled)
     val latestQualityGuardEnabled by rememberUpdatedState(settings.aiQualityGuardEnabled)
+    val latestObjectTrackingEnabled by rememberUpdatedState(settings.aiObjectTrackingEnabled)
     val latestUseFront by rememberUpdatedState(uiState.useFrontCamera)
     val latestMode by rememberUpdatedState(uiState.activeMode)
     val latestIsCapturing by rememberUpdatedState(uiState.isCapturing || isShutterBusy)
@@ -258,6 +268,50 @@ fun CameraScreen(
                 val pt = pv.meteringPointFactory.createPoint(
                     face.centerX * pv.width,
                     face.centerY * pv.height
+                )
+                val afAction = FocusMeteringAction.Builder(
+                    pt,
+                    FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                )
+                    .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                    .build()
+                cam.cameraControl.startFocusAndMetering(afAction)
+            }
+        }
+    }
+
+    // Auto-Fokus Objek Bergerak (apabila tiada wajah dalam bingkai)
+    LaunchedEffect(
+        boundCamera,
+        previewViewRef,
+        settings.aiCameraEnabled,
+        settings.aiObjectTrackingEnabled,
+        uiState.liveScene.primaryFace,
+        uiState.liveScene.primaryObject,
+        uiState.activeMode
+    ) {
+        if (!settings.aiCameraEnabled ||
+            !settings.aiObjectTrackingEnabled ||
+            uiState.useFrontCamera ||
+            uiState.activeMode != CaptureMode.CAMERA ||
+            uiState.liveScene.primaryFace != null
+        ) {
+            return@LaunchedEffect
+        }
+        val obj = uiState.liveScene.primaryObject ?: return@LaunchedEffect
+        val cam = boundCamera ?: return@LaunchedEffect
+        val pv = previewViewRef ?: return@LaunchedEffect
+        if (pv.width <= 0 || pv.height <= 0 || uiState.isCapturing || isShutterBusy) return@LaunchedEffect
+
+        val now = System.currentTimeMillis()
+        val changedTrack = obj.trackingId != null && obj.trackingId != lastObjAfId
+        if (changedTrack || now - lastObjAfAtMs >= 2400L) {
+            lastObjAfAtMs = now
+            lastObjAfId = obj.trackingId
+            runCatching {
+                val pt = pv.meteringPointFactory.createPoint(
+                    obj.centerX * pv.width,
+                    obj.centerY * pv.height
                 )
                 val afAction = FocusMeteringAction.Builder(
                     pt,
@@ -443,6 +497,7 @@ fun CameraScreen(
                     isFrontCamera = { latestUseFront },
                     isQrScanEnabled = { latestQrEnabled },
                     isQualityGuardEnabled = { latestQualityGuardEnabled },
+                    isObjectTrackingEnabled = { latestObjectTrackingEnabled },
                     onResult = { sceneResult ->
                         ContextCompat.getMainExecutor(context).execute {
                             latestOnSceneDetected(sceneResult)
@@ -647,6 +702,30 @@ fun CameraScreen(
                         size = Size(boxW, boxH),
                         cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
                         style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+
+            // Bingkai Penjejak Objek Bergerak (muncul apabila tiada wajah dalam bingkai)
+            val trackedObj = uiState.liveScene.primaryObject
+            if (settings.aiCameraEnabled &&
+                settings.aiObjectTrackingEnabled &&
+                !uiState.useFrontCamera &&
+                uiState.activeMode == CaptureMode.CAMERA &&
+                trackedFace == null &&
+                trackedObj != null
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val leftPx = trackedObj.left * size.width
+                    val topPx = trackedObj.top * size.height
+                    val boxW = ((trackedObj.right - trackedObj.left) * size.width).coerceAtLeast(48.dp.toPx())
+                    val boxH = ((trackedObj.bottom - trackedObj.top) * size.height).coerceAtLeast(48.dp.toPx())
+                    drawRoundRect(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.78f),
+                        topLeft = Offset(leftPx, topPx),
+                        size = Size(boxW, boxH),
+                        cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                        style = Stroke(width = 1.8.dp.toPx())
                     )
                 }
             }
@@ -909,51 +988,116 @@ fun CameraScreen(
                 }
             }
 
-            // Baris pemilih CameraX Extensions (Auto / Bokeh / Wajah Halus / HDR / Malam) untuk kamera belakang & depan
+            // Baris kedua atas: Mod Sambungan Perkakasan + Togol Pantas Bokeh AI & Mod Malam 3x (Perisian)
             val activeCameraSupportedExtensions = if (uiState.useFrontCamera) {
                 uiState.supportedFrontExtensionModes
             } else {
                 uiState.supportedExtensionModes
             }
-            if (hasCameraPermission && activeCameraSupportedExtensions.size > 1) {
+            if (hasCameraPermission && uiState.activeMode == CaptureMode.CAMERA) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (activeCameraSupportedExtensions.size > 1) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (uiState.activeExtensionMode != CameraExtensionOption.NORMAL) {
+                                Color(0xFF0C4A6E).copy(alpha = 0.85f)
+                            } else {
+                                Color.Black.copy(alpha = 0.45f)
+                            },
+                            modifier = Modifier.clickable { onCycleExtensionMode() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (uiState.activeExtensionMode) {
+                                        CameraExtensionOption.HDR -> Icons.Rounded.HdrOn
+                                        CameraExtensionOption.NIGHT -> Icons.Rounded.NightsStay
+                                        CameraExtensionOption.BOKEH -> Icons.Rounded.BlurOn
+                                        CameraExtensionOption.FACE_RETOUCH -> Icons.Rounded.FaceRetouchingNatural
+                                        else -> Icons.Rounded.AutoAwesome
+                                    },
+                                    contentDescription = "Mod Sambungan Kamera",
+                                    tint = Color(0xFFBAE6FD),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (uiState.useFrontCamera) {
+                                        "Swafoto: ${uiState.activeExtensionMode.label}"
+                                    } else {
+                                        "Mod: ${uiState.activeExtensionMode.label}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    // Pil Potret Bokeh AI Perisian (berfungsi pada semua telefon depan & belakang)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = if (uiState.activeExtensionMode != CameraExtensionOption.NORMAL) {
-                            Color(0xFF0C4A6E).copy(alpha = 0.85f)
+                        color = if (settings.aiSoftwareBokehEnabled) {
+                            Color(0xFF6D28D9).copy(alpha = 0.88f)
                         } else {
                             Color.Black.copy(alpha = 0.45f)
                         },
-                        modifier = Modifier.clickable { onCycleExtensionMode() }
+                        modifier = Modifier.clickable { onToggleSoftwareBokeh() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = when (uiState.activeExtensionMode) {
-                                    CameraExtensionOption.HDR -> Icons.Rounded.HdrOn
-                                    CameraExtensionOption.NIGHT -> Icons.Rounded.NightsStay
-                                    CameraExtensionOption.BOKEH -> Icons.Rounded.BlurOn
-                                    CameraExtensionOption.FACE_RETOUCH -> Icons.Rounded.FaceRetouchingNatural
-                                    else -> Icons.Rounded.AutoAwesome
-                                },
-                                contentDescription = "Mod Sambungan Kamera",
-                                tint = Color(0xFFBAE6FD),
-                                modifier = Modifier.size(15.dp)
+                                imageVector = Icons.Rounded.BlurOn,
+                                contentDescription = "Bokeh AI",
+                                tint = if (settings.aiSoftwareBokehEnabled) Color(0xFFEDE9FE) else Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = if (uiState.useFrontCamera) {
-                                    "Swafoto: ${uiState.activeExtensionMode.label}"
-                                } else {
-                                    "Mod: ${uiState.activeExtensionMode.label}"
-                                },
+                                text = "Bokeh AI",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = if (settings.aiSoftwareBokehEnabled) FontWeight.Bold else FontWeight.Medium,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    // Pil Mod Malam Multi-Bingkai 3x Perisian
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (settings.aiSoftwareNightStackEnabled) {
+                            Color(0xFF1D4ED8).copy(alpha = 0.88f)
+                        } else {
+                            Color.Black.copy(alpha = 0.45f)
+                        },
+                        modifier = Modifier.clickable { onToggleSoftwareNightStack() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NightsStay,
+                                contentDescription = "Mod Malam 3x",
+                                tint = if (settings.aiSoftwareNightStackEnabled) Color(0xFFDBEAFE) else Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Malam 3x",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (settings.aiSoftwareNightStackEnabled) FontWeight.Bold else FontWeight.Medium,
                                 color = Color.White
                             )
                         }
@@ -1158,7 +1302,7 @@ fun CameraScreen(
                             }
                         }
                     }
-                } else if (live.scene != AiSceneType.UMUM || live.faceCount > 0) {
+                } else if (live.scene != AiSceneType.UMUM || live.faceCount > 0 || live.primaryObject != null) {
                     val sceneBadgeText = when {
                         live.faceCount > 0 && settings.aiSmileShutterEnabled -> {
                             val prefix = if (uiState.useFrontCamera) "AI Swafoto" else "AI Potret"
@@ -1169,6 +1313,8 @@ fun CameraScreen(
                             "$prefix • ${live.faceCount} Wajah"
                         }
                         uiState.useFrontCamera -> "AI Swafoto • ${live.scene.label}"
+                        live.scene != AiSceneType.UMUM -> "AI • ${live.scene.label}"
+                        live.primaryObject != null -> "Fokus Objek • ${live.primaryObject.label}"
                         else -> "AI • ${live.scene.label}"
                     }
                     Surface(
@@ -1192,6 +1338,7 @@ fun CameraScreen(
                                     live.scene == AiSceneType.MAKANAN -> Icons.Rounded.Restaurant
                                     live.scene == AiSceneType.LANDSKAP -> Icons.Rounded.Landscape
                                     live.scene == AiSceneType.MALAM -> Icons.Rounded.NightsStay
+                                    live.primaryObject != null -> Icons.Rounded.CenterFocusStrong
                                     else -> Icons.Rounded.AutoAwesome
                                 },
                                 contentDescription = null,
@@ -1205,6 +1352,32 @@ fun CameraScreen(
                                 color = Color.White
                             )
                         }
+                    }
+                }
+            }
+
+            nightBurstProgressText?.let { progressMsg ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF1E3A8A).copy(alpha = 0.92f),
+                    modifier = Modifier.border(1.dp, Color(0xFF93C5FD), RoundedCornerShape(16.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = Color(0xFFDBEAFE)
+                        )
+                        Text(
+                            text = progressMsg,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -1379,12 +1552,32 @@ fun CameraScreen(
                                 scope.launch {
                                     isShutterBusy = true
                                     try {
-                                        shutterFlashVisible = true
-                                        delay(80)
-                                        shutterFlashVisible = false
-                                        CameraGalleryHelper.capturePhotoToTempFile(context, cap)
-                                            .onSuccess { file -> onPhotoCaptured(file) }
+                                        if (settings.aiSoftwareNightStackEnabled) {
+                                            val burst = mutableListOf<File>()
+                                            for (idx in 1..3) {
+                                                nightBurstProgressText = "Mod Malam 3x • Merakam $idx/3 (pegang stabil)"
+                                                if (idx == 1) {
+                                                    shutterFlashVisible = true
+                                                    delay(65)
+                                                    shutterFlashVisible = false
+                                                }
+                                                CameraGalleryHelper.capturePhotoToTempFile(context, cap)
+                                                    .onSuccess { file -> burst.add(file) }
+                                                if (idx < 3) delay(70)
+                                            }
+                                            nightBurstProgressText = "Menggabungkan ${burst.size} bingkai malam..."
+                                            if (burst.isNotEmpty()) {
+                                                onNightBurstCaptured(burst)
+                                            }
+                                        } else {
+                                            shutterFlashVisible = true
+                                            delay(80)
+                                            shutterFlashVisible = false
+                                            CameraGalleryHelper.capturePhotoToTempFile(context, cap)
+                                                .onSuccess { file -> onPhotoCaptured(file) }
+                                        }
                                     } finally {
+                                        nightBurstProgressText = null
                                         isShutterBusy = false
                                     }
                                 }

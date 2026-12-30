@@ -94,6 +94,10 @@ fun SettingsScreen(
     onToggleAiFaceAutoFocus: (Boolean) -> Unit,
     onToggleAiSmileShutter: (Boolean) -> Unit,
     onToggleAiQualityGuard: (Boolean) -> Unit,
+    onToggleAiSoftwareBokeh: (Boolean) -> Unit,
+    onToggleAiSoftwareNightStack: (Boolean) -> Unit,
+    onToggleAiObjectTracking: (Boolean) -> Unit,
+    onToggleAutoRemoveDocShadow: (Boolean) -> Unit,
     onSelectExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectFrontExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectDefaultMode: (CaptureMode) -> Unit,
@@ -207,6 +211,24 @@ fun SettingsScreen(
                         subtitle = "Beri amaran kabur/silau/gelap dan bantu laras EV automatik dalam ruang malap",
                         checked = settings.aiQualityGuardEnabled,
                         onCheckedChange = onToggleAiQualityGuard
+                    )
+                    SettingsSwitchRow(
+                        title = "Potret Bokeh AI Perisian (Semua Telefon)",
+                        subtitle = "Kaburkan latar belakang secara perisian pada kamera depan & belakang walaupun Bokeh perkakasan N/A",
+                        checked = settings.aiSoftwareBokehEnabled,
+                        onCheckedChange = onToggleAiSoftwareBokeh
+                    )
+                    SettingsSwitchRow(
+                        title = "Mod Malam Multi-Bingkai 3x (Perisian)",
+                        subtitle = "Gabungkan 3 tangkapan pantas berturut-turut untuk kurangkan hingar & cerahkan suasana gelap",
+                        checked = settings.aiSoftwareNightStackEnabled,
+                        onCheckedChange = onToggleAiSoftwareNightStack
+                    )
+                    SettingsSwitchRow(
+                        title = "Penjejak & Auto-Fokus Objek Bergerak",
+                        subtitle = "Kesan dan kunci fokus pada objek, haiwan atau barangan apabila tiada wajah dalam bingkai",
+                        checked = settings.aiObjectTrackingEnabled,
+                        onCheckedChange = onToggleAiObjectTracking
                     )
 
                     Text(
@@ -555,6 +577,12 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsSwitchRow(
+                        title = "Auto Buang Bayang Dokumen (Anti-Shadow)",
+                        subtitle = "Padam bayang tangan atau telefon di atas kertas secara automatik selepas imbasan",
+                        checked = settings.autoRemoveDocShadow,
+                        onCheckedChange = onToggleAutoRemoveDocShadow
+                    )
                     SettingsSwitchRow(
                         title = "Papar Grid Kamera",
                         subtitle = "Bantu meluruskan teks & dokumen semasa menangkap gambar",

@@ -244,6 +244,8 @@ class MainActivity : ComponentActivity() {
                             onCycleFlash = { viewModel.cycleFlashMode() },
                             onToggleGrid = { viewModel.setShowCameraGrid(!settings.showCameraGrid) },
                             onToggleAiCamera = { viewModel.toggleAiCamera() },
+                            onToggleSoftwareBokeh = { viewModel.toggleAiSoftwareBokeh() },
+                            onToggleSoftwareNightStack = { viewModel.toggleAiSoftwareNightStack() },
                             onCycleExtensionMode = { viewModel.cycleSupportedExtensionMode() },
                             onExtensionResolved = { active, rearSupported, frontSupported ->
                                 viewModel.onCameraExtensionResolved(active, rearSupported, frontSupported)
@@ -254,6 +256,7 @@ class MainActivity : ComponentActivity() {
                             onToggleFacing = { viewModel.toggleCameraFacing() },
                             onZoomChanged = { viewModel.setZoomRatio(it) },
                             onPhotoCaptured = { viewModel.onRegularPhotoCaptured(it) },
+                            onNightBurstCaptured = { viewModel.onNightBurstCaptured(it) },
                             onLaunchTextScanner = { launchTextScannerUpgrade() },
                             onImportFromGallery = {
                                 galleryPickerLauncher.launch(
@@ -273,11 +276,14 @@ class MainActivity : ComponentActivity() {
                             onBack = { viewModel.navigateTo(AppDestination.CAMERA) },
                             onSelectPage = { viewModel.selectEditorPage(it) },
                             onSelectFilter = { viewModel.applyFilterInEditor(it) },
+                            onToggleRemoveShadow = { viewModel.toggleEditorRemoveShadow() },
+                            onTogglePortraitEffect = { effect -> viewModel.toggleEditorPortraitEffect(effect) },
                             onRotatePage = { viewModel.rotateCurrentPageInEditor() },
                             onSaveToGallery = { viewModel.saveEditorToGalleryAndHistory() },
                             onExportPdf = { share -> viewModel.exportEditorToPdf(shareAfter = share) },
                             onShareImage = { viewModel.shareCurrentEditorImage() },
                             onRunOcr = { mode -> viewModel.runOcrOnEditor(forceMode = mode) },
+                            onRunOfflineTranslate = { target -> viewModel.runOfflineTranslate(target) },
                             onRunSmartAiAction = { action -> viewModel.runSmartAiAction(action) },
                             onApplyAiActionResult = { viewModel.applyAiActionResultToEditor() },
                             onClearAiActionResult = { viewModel.clearAiActionResult() },
@@ -323,6 +329,10 @@ class MainActivity : ComponentActivity() {
                             onToggleAiFaceAutoFocus = { viewModel.setAiFaceAutoFocusEnabled(it) },
                             onToggleAiSmileShutter = { viewModel.setAiSmileShutterEnabled(it) },
                             onToggleAiQualityGuard = { viewModel.setAiQualityGuardEnabled(it) },
+                            onToggleAiSoftwareBokeh = { viewModel.setAiSoftwareBokehEnabled(it) },
+                            onToggleAiSoftwareNightStack = { viewModel.setAiSoftwareNightStackEnabled(it) },
+                            onToggleAiObjectTracking = { viewModel.setAiObjectTrackingEnabled(it) },
+                            onToggleAutoRemoveDocShadow = { viewModel.setAutoRemoveDocShadow(it) },
                             onSelectExtensionMode = { viewModel.setPreferredExtensionMode(it) },
                             onSelectFrontExtensionMode = { viewModel.setPreferredFrontExtensionMode(it) },
                             onSelectDefaultMode = { viewModel.setDefaultCaptureMode(it) },

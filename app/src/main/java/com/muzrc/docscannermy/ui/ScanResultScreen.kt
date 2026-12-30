@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Portrait
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -82,6 +85,8 @@ import com.muzrc.docscannermy.data.AppSettings
 import com.muzrc.docscannermy.data.FormatUtils
 import com.muzrc.docscannermy.data.ImageFilterMode
 import com.muzrc.docscannermy.data.OcrEngineMode
+import com.muzrc.docscannermy.data.OfflineTranslateTarget
+import com.muzrc.docscannermy.engine.PortraitBackgroundEffect
 import com.muzrc.docscannermy.ui.theme.DocScannerColors
 import com.muzrc.docscannermy.viewmodel.ActiveScanEditorState
 
@@ -93,11 +98,14 @@ fun ScanResultScreen(
     onBack: () -> Unit,
     onSelectPage: (Int) -> Unit,
     onSelectFilter: (ImageFilterMode) -> Unit,
+    onToggleRemoveShadow: () -> Unit,
+    onTogglePortraitEffect: (PortraitBackgroundEffect) -> Unit,
     onRotatePage: () -> Unit,
     onSaveToGallery: () -> Unit,
     onExportPdf: (Boolean) -> Unit,
     onShareImage: () -> Unit,
     onRunOcr: (OcrEngineMode?) -> Unit,
+    onRunOfflineTranslate: (OfflineTranslateTarget) -> Unit,
     onRunSmartAiAction: (AiTextAction) -> Unit,
     onApplyAiActionResult: () -> Unit,
     onClearAiActionResult: () -> Unit,
@@ -338,6 +346,53 @@ fun ScanResultScreen(
                         }
                     }
 
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = editor.removeShadowEnabled,
+                            onClick = onToggleRemoveShadow,
+                            enabled = !editor.isProcessingImage && editor.pageCount > 0,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoFixHigh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Buang Bayang") }
+                        )
+                        FilterChip(
+                            selected = editor.portraitEffect == PortraitBackgroundEffect.BOKEH_BLUR,
+                            onClick = { onTogglePortraitEffect(PortraitBackgroundEffect.BOKEH_BLUR) },
+                            enabled = !editor.isProcessingImage && editor.pageCount > 0,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.BlurOn,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Bokeh AI") }
+                        )
+                        FilterChip(
+                            selected = editor.portraitEffect == PortraitBackgroundEffect.WHITE_BACKGROUND,
+                            onClick = { onTogglePortraitEffect(PortraitBackgroundEffect.WHITE_BACKGROUND) },
+                            enabled = !editor.isProcessingImage && editor.pageCount > 0,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Portrait,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Latar Putih") }
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
@@ -540,7 +595,7 @@ fun ScanResultScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Tindakan AI Pintar (BYOK)",
+                                text = "Terjemah Offline & Tindakan AI",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -563,6 +618,20 @@ fun ScanResultScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        OfflineTranslateTarget.entries.forEach { target ->
+                            AssistChip(
+                                onClick = { onRunOfflineTranslate(target) },
+                                enabled = !editor.isRunningAiAction && editor.ocrText.isNotBlank(),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Translate,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(target.shortLabel) }
+                            )
+                        }
                         AiTextAction.entries.forEach { action ->
                             AssistChip(
                                 onClick = {

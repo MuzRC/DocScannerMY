@@ -18,11 +18,18 @@ import com.muzrc.docscannermy.data.CompressQuality
 import com.muzrc.docscannermy.data.ErrorLogSnapshot
 import com.muzrc.docscannermy.data.ImageFilterMode
 import com.muzrc.docscannermy.data.OcrEngineMode
+import com.muzrc.docscannermy.data.OfflineTranslateTarget
 import com.muzrc.docscannermy.data.ScanSessionItem
 import com.muzrc.docscannermy.engine.AiActionOutcome
 import com.muzrc.docscannermy.engine.AiLiveSceneResult
-import com.muzrc.docscannermy.engine.DetectedQrInfo
 import com.muzrc.docscannermy.engine.AiPhotoEnhancer
+import com.muzrc.docscannermy.engine.AiPortraitBokehEngine
+import com.muzrc.docscannermy.engine.DetectedQrInfo
+import com.muzrc.docscannermy.engine.DocumentShadowRemover
+import com.muzrc.docscannermy.engine.OfflineTranslateOutcome
+import com.muzrc.docscannermy.engine.OfflineTranslatorEngine
+import com.muzrc.docscannermy.engine.PortraitBackgroundEffect
+import com.muzrc.docscannermy.engine.SoftwareNightStacker
 import com.muzrc.docscannermy.engine.ByokKeyTestResult
 import com.muzrc.docscannermy.engine.CameraFlashMode
 import com.muzrc.docscannermy.engine.CameraGalleryHelper
@@ -67,6 +74,8 @@ data class ActiveScanEditorState(
     val rotationPerPage: List<Int> = emptyList(),
     val currentPageIndex: Int = 0,
     val selectedFilter: ImageFilterMode = ImageFilterMode.ASAL,
+    val removeShadowEnabled: Boolean = false,
+    val portraitEffect: PortraitBackgroundEffect? = null,
     val isProcessingImage: Boolean = false,
     val isRunningOcr: Boolean = false,
     val isExporting: Boolean = false,
@@ -290,20 +299,32 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
-                val applySceneColor = settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled
-                val isZoomedSharpen = !isFront && capturedZoom >= AiPhotoEnhancer.ZOOM_SHARPEN_THRESHOLD
-                val enhancedBytes = if (applySceneColor || isZoomedSharpen) {
-                    AiPhotoEnhancer.enhanceCapturedPhotoIfNeeded(
+                val bokehBytes = if (settings.aiCameraEnabled && settings.aiSoftwareBokehEnabled) {
+                    AiPortraitBokehEngine.processFileToJpeg(
                         sourceFile = tempFile,
-                        scene = detectedScene,
-                        zoomRatio = capturedZoom,
-                        applySceneColor = applySceneColor,
-                        applySmartToneAndAwb = settings.aiQualityGuardEnabled,
-                        isFrontCamera = isFront,
-                        jpegQuality = if (isZoomedSharpen) 95 else 92
+                        effect = PortraitBackgroundEffect.BOKEH_BLUR,
+                        jpegQuality = 94
                     ).getOrNull()
                 } else {
                     null
+                }
+
+                val applySceneColor = settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled
+                val isZoomedSharpen = !isFront && capturedZoom >= AiPhotoEnhancer.ZOOM_SHARPEN_THRESHOLD
+                val enhancedBytes = when {
+                    bokehBytes != null -> bokehBytes
+                    applySceneColor || isZoomedSharpen -> {
+                        AiPhotoEnhancer.enhanceCapturedPhotoIfNeeded(
+                            sourceFile = tempFile,
+                            scene = detectedScene,
+                            zoomRatio = capturedZoom,
+                            applySceneColor = applySceneColor,
+                            applySmartToneAndAwb = settings.aiQualityGuardEnabled,
+                            isFrontCamera = isFront,
+                            jpegQuality = if (isZoomedSharpen) 95 else 92
+                        ).getOrNull()
+                    }
+                    else -> null
                 }
 
                 val saveRes = if (enhancedBytes != null) {
@@ -311,6 +332,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                         context = app,
                         jpegBytes = enhancedBytes,
                         filePrefix = when {
+                            bokehBytes != null -> "BOKEH_AI"
                             isFront -> "SELFIE_AI"
                             isZoomedSharpen -> "CAM_HD"
                             else -> "CAM_AI"
@@ -337,6 +359,8 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                     val zoomLabel = String.format(Locale.ENGLISH, "%.1fx", capturedZoom)
                     val toastText = when {
+                        bokehBytes != null ->
+                            "Foto Potret Bokeh AI disimpan ke Galeri"
                         enhancedBytes != null && isFront ->
                             "Swafoto AI (${detectedScene.label}) disimpan ke Galeri"
                         enhancedBytes != null && isZoomedSharpen && applySceneColor && detectedScene != AiSceneType.UMUM ->
@@ -356,6 +380,80 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 }
             } finally {
                 withContext(Dispatchers.IO) { runCatching { tempFile.delete() } }
+                _uiState.update { it.copy(isCapturing = false) }
+            }
+        }
+    }
+
+    /**
+     * Mod Malam Multi-Bingkai Perisian (3-frame burst stacking):
+     * Menggabungkan 3 tangkapan pantas berturut-turut untuk mengurangkan hingar & mencerahkan gambar gelap.
+     */
+    fun onNightBurstCaptured(tempFiles: List<File>) {
+        if (tempFiles.isEmpty()) return
+        val settings = settingsStore.current
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCapturing = true) }
+            try {
+                val stackedBytes = SoftwareNightStacker.stackBurstToJpeg(
+                    burstFiles = tempFiles,
+                    jpegQuality = 94,
+                    maxDimensionPx = 2400
+                ).getOrNull()
+
+                if (!settings.autoSaveToGallery && stackedBytes != null) {
+                    val outTmp = File(app.cacheDir, "night_preview_${System.currentTimeMillis()}.jpg")
+                    withContext(Dispatchers.IO) {
+                        FileOutputStream(outTmp, false).use { it.write(stackedBytes) }
+                    }
+                    loadUrisIntoEditor(
+                        uris = listOf(Uri.fromFile(outTmp)),
+                        titlePrefix = "Mod Malam 3x",
+                        runOcrImmediately = false
+                    )
+                    return@launch
+                }
+
+                val saveRes = if (stackedBytes != null) {
+                    CameraGalleryHelper.saveJpegToGallery(
+                        context = app,
+                        jpegBytes = stackedBytes,
+                        filePrefix = "NIGHT_AI"
+                    )
+                } else {
+                    CameraGalleryHelper.saveFileToGallery(
+                        context = app,
+                        sourceFile = tempFiles.first(),
+                        filePrefix = "NIGHT"
+                    )
+                }
+
+                saveRes.onSuccess { saved ->
+                    val thumb = withContext(Dispatchers.IO) {
+                        ImageCompressor.decodeNormalizedBitmap(app, saved.uri, maxDimensionPx = 280)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            lastCapturedUri = saved.uri,
+                            lastCapturedBitmap = thumb
+                        )
+                    }
+                    _events.emit(
+                        UiEvent.ShowMessage(
+                            if (stackedBytes != null) {
+                                "Foto Mod Malam 3x AI (${tempFiles.size} bingkai) disimpan ke Galeri"
+                            } else {
+                                "Foto malam disimpan ke Galeri"
+                            }
+                        )
+                    )
+                }.onFailure { err ->
+                    _events.emit(UiEvent.ShowMessage("Gagal simpan foto malam: ${err.localizedMessage ?: "Ralat storan"}"))
+                }
+            } finally {
+                withContext(Dispatchers.IO) {
+                    tempFiles.forEach { runCatching { it.delete() } }
+                }
                 _uiState.update { it.copy(isCapturing = false) }
             }
         }
@@ -384,6 +482,9 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         if (uris.isEmpty()) return
         val settings = settingsStore.current
         val stamp = LocalDateTime.now().format(titleDateFmt)
+        val initialRemoveShadow = settings.autoRemoveDocShadow &&
+            titlePrefix != "Foto Kamera" &&
+            titlePrefix != "Mod Malam 3x"
 
         _uiState.update {
             it.copy(
@@ -391,6 +492,8 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 editor = ActiveScanEditorState(
                     title = "$titlePrefix • $stamp",
                     selectedFilter = settings.defaultFilterMode,
+                    removeShadowEnabled = initialRemoveShadow,
+                    portraitEffect = null,
                     isProcessingImage = true
                 )
             )
@@ -423,7 +526,9 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 sources = decodedBitmaps,
                 rotations = rotations,
                 filterMode = settings.defaultFilterMode,
-                quality = settings.compressQuality
+                quality = settings.compressQuality,
+                removeShadow = initialRemoveShadow,
+                portraitEffect = null
             )
 
             _uiState.update {
@@ -529,7 +634,9 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 sources = current.sourceBitmaps,
                 rotations = current.rotationPerPage,
                 filterMode = filterMode,
-                quality = settingsStore.current.compressQuality
+                quality = settingsStore.current.compressQuality,
+                removeShadow = current.removeShadowEnabled,
+                portraitEffect = current.portraitEffect
             )
             _uiState.update {
                 it.copy(
@@ -540,6 +647,78 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     )
                 )
             }
+        }
+    }
+
+    fun toggleEditorRemoveShadow() {
+        val current = _uiState.value.editor
+        if (current.sourceBitmaps.isEmpty() || current.isProcessingImage) return
+        val nextShadow = !current.removeShadowEnabled
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(editor = it.editor.copy(removeShadowEnabled = nextShadow, isProcessingImage = true))
+            }
+            val processed = processPages(
+                sources = current.sourceBitmaps,
+                rotations = current.rotationPerPage,
+                filterMode = current.selectedFilter,
+                quality = settingsStore.current.compressQuality,
+                removeShadow = nextShadow,
+                portraitEffect = current.portraitEffect
+            )
+            _uiState.update {
+                it.copy(
+                    editor = it.editor.copy(
+                        previewBitmaps = processed.first,
+                        jpegPages = processed.second,
+                        isProcessingImage = false
+                    )
+                )
+            }
+            _events.emit(
+                UiEvent.ShowMessage(
+                    if (nextShadow) "Bayang dokumen dibersihkan (Anti-Shadow)." else "Kesan buang bayang dimatikan."
+                )
+            )
+        }
+    }
+
+    fun toggleEditorPortraitEffect(effect: PortraitBackgroundEffect) {
+        val current = _uiState.value.editor
+        if (current.sourceBitmaps.isEmpty() || current.isProcessingImage) return
+        val nextEffect = if (current.portraitEffect == effect) null else effect
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(editor = it.editor.copy(portraitEffect = nextEffect, isProcessingImage = true))
+            }
+            val processed = processPages(
+                sources = current.sourceBitmaps,
+                rotations = current.rotationPerPage,
+                filterMode = current.selectedFilter,
+                quality = settingsStore.current.compressQuality,
+                removeShadow = current.removeShadowEnabled,
+                portraitEffect = nextEffect
+            )
+            val appliedEffect = if (nextEffect != null && !processed.third) null else nextEffect
+            _uiState.update {
+                it.copy(
+                    editor = it.editor.copy(
+                        portraitEffect = appliedEffect,
+                        previewBitmaps = processed.first,
+                        jpegPages = processed.second,
+                        isProcessingImage = false
+                    )
+                )
+            }
+            val msg = when {
+                nextEffect == null -> "Kesan latar belakang dikembalikan asal."
+                !processed.third -> "Tiada subjek manusia dikesan pada gambar ini."
+                nextEffect == PortraitBackgroundEffect.BOKEH_BLUR -> "Kesan Potret Bokeh AI diterapkan."
+                else -> "Latar belakang ditukar kepada putih bersih."
+            }
+            _events.emit(UiEvent.ShowMessage(msg))
         }
     }
 
@@ -560,7 +739,9 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                 sources = current.sourceBitmaps,
                 rotations = updatedRotations,
                 filterMode = current.selectedFilter,
-                quality = settingsStore.current.compressQuality
+                quality = settingsStore.current.compressQuality,
+                removeShadow = current.removeShadowEnabled,
+                portraitEffect = current.portraitEffect
             )
             _uiState.update {
                 it.copy(
@@ -720,6 +901,56 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
                 is AiActionOutcome.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            editor = it.editor.copy(
+                                isRunningAiAction = false,
+                                aiActionError = outcome.userMessage
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Terjemahan Dokumen 100% Luar Talian (ML Kit On-Device Translate + Language ID) tanpa kunci API BYOK.
+     */
+    fun runOfflineTranslate(target: OfflineTranslateTarget) {
+        val editor = _uiState.value.editor
+        if (editor.isRunningAiAction) return
+        if (editor.ocrText.isBlank()) {
+            viewModelScope.launch {
+                _events.emit(UiEvent.ShowMessage("Tiada teks OCR untuk diterjemahkan secara offline."))
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    editor = it.editor.copy(
+                        isRunningAiAction = true,
+                        aiActionError = null
+                    )
+                )
+            }
+
+            when (val outcome = OfflineTranslatorEngine.translateOffline(editor.ocrText, target)) {
+                is OfflineTranslateOutcome.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            editor = it.editor.copy(
+                                isRunningAiAction = false,
+                                aiActionLabel = "Terjemah Offline (${outcome.sourceLangLabel} -> ${outcome.targetLangLabel}) • ${outcome.elapsedMs} ms",
+                                aiActionResultText = outcome.translatedText,
+                                aiActionError = null
+                            )
+                        )
+                    }
+                }
+                is OfflineTranslateOutcome.Failure -> {
                     _uiState.update {
                         it.copy(
                             editor = it.editor.copy(
@@ -952,6 +1183,40 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
     fun setAiFaceAutoFocusEnabled(enabled: Boolean) = settingsStore.setAiFaceAutoFocusEnabled(enabled)
     fun setAiSmileShutterEnabled(enabled: Boolean) = settingsStore.setAiSmileShutterEnabled(enabled)
     fun setAiQualityGuardEnabled(enabled: Boolean) = settingsStore.setAiQualityGuardEnabled(enabled)
+    fun setAiSoftwareBokehEnabled(enabled: Boolean) = settingsStore.setAiSoftwareBokehEnabled(enabled)
+    fun setAiSoftwareNightStackEnabled(enabled: Boolean) = settingsStore.setAiSoftwareNightStackEnabled(enabled)
+    fun setAiObjectTrackingEnabled(enabled: Boolean) = settingsStore.setAiObjectTrackingEnabled(enabled)
+    fun setAutoRemoveDocShadow(enabled: Boolean) = settingsStore.setAutoRemoveDocShadow(enabled)
+
+    fun toggleAiSoftwareBokeh() {
+        val next = !settingsStore.current.aiSoftwareBokehEnabled
+        settingsStore.setAiSoftwareBokehEnabled(next)
+        if (next && settingsStore.current.aiSoftwareNightStackEnabled) {
+            settingsStore.setAiSoftwareNightStackEnabled(false)
+        }
+        viewModelScope.launch {
+            _events.emit(
+                UiEvent.ShowMessage(
+                    if (next) "Potret Bokeh AI Perisian diaktifkan (semua kamera)." else "Potret Bokeh AI Perisian dimatikan."
+                )
+            )
+        }
+    }
+
+    fun toggleAiSoftwareNightStack() {
+        val next = !settingsStore.current.aiSoftwareNightStackEnabled
+        settingsStore.setAiSoftwareNightStackEnabled(next)
+        if (next && settingsStore.current.aiSoftwareBokehEnabled) {
+            settingsStore.setAiSoftwareBokehEnabled(false)
+        }
+        viewModelScope.launch {
+            _events.emit(
+                UiEvent.ShowMessage(
+                    if (next) "Mod Malam 3x Multi-Bingkai diaktifkan — pegang stabil semasa tangkap." else "Mod Malam 3x dimatikan."
+                )
+            )
+        }
+    }
 
     fun openDetectedQr(qr: DetectedQrInfo) {
         val target = qr.actionUri?.trim().orEmpty()
@@ -1173,21 +1438,46 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         sources: List<Bitmap>,
         rotations: List<Int>,
         filterMode: ImageFilterMode,
-        quality: CompressQuality
-    ): Pair<List<Bitmap>, List<ByteArray>> = withContext(Dispatchers.Default) {
+        quality: CompressQuality,
+        removeShadow: Boolean = false,
+        portraitEffect: PortraitBackgroundEffect? = null
+    ): Triple<List<Bitmap>, List<ByteArray>, Boolean> = withContext(Dispatchers.Default) {
         val previews = mutableListOf<Bitmap>()
         val bytesList = mutableListOf<ByteArray>()
+        var anyPortraitApplied = false
+
         sources.forEachIndexed { idx, src ->
             val rotDeg = rotations.getOrElse(idx) { 0 }
-            val oriented = if (rotDeg != 0) ImageCompressor.rotateBitmap(src, rotDeg) else src
+            var working = if (rotDeg != 0) ImageCompressor.rotateBitmap(src, rotDeg) else src
+
+            if (removeShadow) {
+                val cleaned = DocumentShadowRemover.removeShadows(working)
+                if (cleaned !== working) {
+                    if (working !== src) working.recycle()
+                    working = cleaned
+                }
+            }
+
+            if (portraitEffect != null) {
+                val segmented = AiPortraitBokehEngine.applyEffectToBitmap(working, portraitEffect)
+                if (segmented != null) {
+                    anyPortraitApplied = true
+                    if (working !== src) working.recycle()
+                    working = segmented
+                }
+            }
+
             val compressed = ImageCompressor.prepareCompressedPreview(
-                sourceBitmap = oriented,
+                sourceBitmap = working,
                 quality = quality,
                 filterMode = filterMode
             )
+            if (working !== src && working !== compressed.previewBitmap) {
+                working.recycle()
+            }
             previews.add(compressed.previewBitmap)
             bytesList.add(compressed.jpegBytes)
         }
-        previews to bytesList
+        Triple(previews, bytesList, anyPortraitApplied)
     }
 }
