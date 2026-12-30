@@ -23,7 +23,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
 8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
 9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
-10. Fail workflow GitHub Actions (.github/workflows/build-apk.yml) telah disediakan pada Fasa 0 dan disahkan lengkap pada Fasa 4 (Fasa Akhir).
+10. Fail workflow GitHub Actions (.github/workflows/build-apk.yml) telah disediakan pada Fasa 0 dan disahkan lengkap pada Fasa 4.
 
 ------------------------------------------------------------
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
@@ -37,27 +37,24 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
   * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
   * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
-  * TextOcrEngine.kt (ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK melalui HttpURLConnection + testByokApiKey; pembaikan escape regex Kotlin disahkan pada Fasa 4).
+  * TextOcrEngine.kt (ML Kit Offline dwi-laluan sensitiviti tinggi + AI Gemini BYOK melalui HttpURLConnection + testByokApiKey).
   * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
-- ViewModel & Antara Muka Penuh Jetpack Compose (SIAP FASA 3 & FASA 4):
-  * DocScannerApp.kt: Memulakan SettingsStore, ScanHistoryStore, saluran notifikasi kemas kini, dan pembersihan cache sementara.
-  * DocScannerViewModel.kt: Mengurus navigasi 4 skrin (CAMERA, RESULT, HISTORY, SETTINGS), tangkapan kamera harian, editor penapis/putaran berbilang halaman, OCR hibrid/BYOK, simpan Galeri/Sejarah, eksport PDF, ujian kunci BYOK, log ralat, serta aliran kerja In-App Updater.
-  * CameraScreen.kt: CameraX skrin penuh (tap-to-focus, pinch-to-zoom + 1x/2x/3x, flash/torch, grid, tukar kamera depan/belakang, pratonton foto terkini untuk OCR pantas, suis Kamera <-> Text Scanner).
-  * ScanResultScreen.kt: Pratonton berbilang halaman, putar 90 darjah, 4 penapis dokumen, simpan Galeri, jana/kongsi PDF, kad teks OCR boleh sunting dengan OCR Offline, AI BYOK, salin & kongsi teks.
-  * HistoryScreen.kt: Senarai sejarah imbasan dengan carian tajuk/teks, pratonton gambar, salin teks satu ketik, padam individu/semua.
-  * SettingsScreen.kt & UpdaterCard.kt: Konfigurasi BYOK (tampal/simpan/uji/padam kunci Google AI Studio), mod OCR, tetapan kamera/scanner, tema, kad Kemas Kini Manual Aplikasi, dan pemapar/eksport Log Ralat.
-  * MainActivity.kt: Menghubungkan semua skrin, CameraX permission, POST_NOTIFICATIONS untuk updater, ML Kit Document Scanner, PickMultipleVisualMedia, pintasan ACTION_QUICK_TEXT_SCAN, salin papan keratan, kongsi, dan pemasang APK tidak menyekat.
+- ViewModel & Antara Muka Penuh Jetpack Compose (SIAP FASA 3 & DISAHKAN FASA 4):
+  * DocScannerApp.kt, DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, HistoryScreen.kt, SettingsScreen.kt, UpdaterCard.kt, MainActivity.kt.
+- Pintasan Pantas & Terima Kongsi WhatsApp/Galeri (SIAP FASA 4.1):
+  * QuickTextScanTileService.kt: Quick Settings Tile ("Imbas Teks") pada panel atas Android (sokongan penuh API 26-35 termasuk PendingIntent Android 14+/15) supaya boleh melancarkan Text Scanner terus dari mana-mana aplikasi termasuk semasa membuka WhatsApp.
+  * Terima Kongsi Masuk (ACTION_SEND & ACTION_SEND_MULTIPLE untuk image/*): Pilih Kongsi -> Imbas Teks (DocScannerMY) daripada WhatsApp atau Galeri untuk terus membuka skrin Hasil & menjalankan OCR (sehingga 20 gambar sekali gus).
+  * Sokongan STILL_IMAGE_CAMERA untuk pelancar tersuai atau gerak isyarat sistem.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" (APK tersimpan) dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt menyemak version.json daripada https://raw.githubusercontent.com/MuzRC/DocScannerMY/main/version.json dengan sandaran GitHub Releases API.
   * UpdateDownloadService.kt menjalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK dan WifiLock walaupun skrin dimatikan (screen off), disusuli pengesahan saiz & SHA-256.
-  * Auto-install tidak menyekat dilaksanakan melalui FileProvider (Intent.ACTION_VIEW + FLAG_ACTIVITY_NEW_TASK + FLAG_GRANT_READ_URI_PERMISSION) bersama notifikasi "Pasang Sekarang" dan semakan canRequestPackageInstalls() bagi mengelakkan aplikasi membeku (install freeze).
-- Aliran Kerja CI/CD & Rahsia Repositori (DISAHKAN SIAP FASA 4):
-  * .github/workflows/build-apk.yml dikemas kini (pembaikan escape petikan sed pada Langkah 4 + penambahan medan fileName, size, sha256, updatedAt pada version.json Langkah 9).
-  * 5 Repository Secrets tersedia: GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD.
+  * Auto-install tidak menyekat dilaksanakan melalui FileProvider bersama notifikasi "Pasang Sekarang" dan semakan canRequestPackageInstalls() bagi mengelakkan aplikasi membeku (install freeze).
+- Aliran Kerja CI/CD & Rahsia Repositori (DISAHKAN BERJAYA FASA 4):
+  * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4.1 - LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -87,6 +84,8 @@ DocScannerMY/
         │   │   ├── ImageCompressor.kt
         │   │   ├── ScanLauncherHelper.kt
         │   │   └── TextOcrEngine.kt
+        │   ├── tile/
+        │   │   └── QuickTextScanTileService.kt
         │   ├── ui/
         │   │   ├── CameraScreen.kt
         │   │   ├── HistoryScreen.kt
@@ -130,37 +129,30 @@ DocScannerMY/
   * ScanLauncherHelper.kt, ImageCompressor.kt, CameraGalleryHelper.kt, TextOcrEngine.kt (OCR Offline + AI Gemini BYOK), ScanHistoryStore.kt.
 - FASA 3 (SELESAI - 30 Disember 2026):
   * DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, HistoryScreen.kt, SettingsScreen.kt, kemas kini DocScannerApp.kt dan MainActivity.kt.
-- FASA 4 / FASA AKHIR (DIJANA - 30 Disember 2026):
-  * Membina sistem In-App Updater manual penuh (Peraturan 8): UpdateNotificationHelper.kt, UpdateChecker.kt, UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz/SHA-256 + auto-install tidak menyekat melalui FileProvider), dan UpdaterCard.kt.
-  * Mendaftarkan UpdateDownloadService dalam AndroidManifest.xml, mengaktifkan saluran notifikasi dalam DocScannerApp.kt, serta menyambungkan UpdaterCard dalam DocScannerViewModel.kt dan MainActivity.kt.
-  * Audit pra-binaan menyeluruh: membaiki 3 escape regex Kotlin (\s -> \\s) dalam TextOcrEngine.kt serta membaiki escape petikan sed (Langkah 4) dan menambah metadata size/sha256 dalam version.json (Langkah 9) pada .github/workflows/build-apk.yml.
-  * Mengemas kini handoff.txt sebagai versi lengkap semua fasa.
+- FASA 4 (SELESAI & DISAHKAN BERJAYA PADA PERANTI - 30 Disember 2026):
+  * Sistem In-App Updater manual penuh (Peraturan 8), audit pra-binaan TextOcrEngine.kt & build-apk.yml. Binaan APK Release pertama berjaya diterbitkan di GitHub Actions dan disahkan berfungsi dengan baik oleh pengguna.
+- FASA 4.1 (DIJANA - 30 Disember 2026):
+  * Menambah QuickTextScanTileService.kt (Quick Settings Tile "Imbas Teks" pada panel atas Android untuk capaian 1 ketik dari WhatsApp atau mana-mana aplikasi).
+  * Menambah sokongan terima kongsi gambar tunggal & berbilang (ACTION_SEND & ACTION_SEND_MULTIPLE untuk image/*) daripada WhatsApp/Galeri terus ke Skrin Hasil & OCR dalam AndroidManifest.xml dan MainActivity.kt.
+  * Menambah sokongan STILL_IMAGE_CAMERA dan mengemas kini strings.xml serta handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa4_Akhir.zip ke ~/DocScannerMY dan push ke GitHub (branch main) TANPA [skip ci] supaya GitHub Actions terus membina & menerbitkan Release APK v1.0.x pertama.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa4_1_Pintasan.zip ke ~/DocScannerMY dan push ke GitHub (branch main) supaya binaan APK baharu dijana dan boleh diuji terus melalui In-App Updater dalam aplikasi.
 
 [DALAM PERANCANGAN]
-- Pemasangan APK v1.0.x pertama pada peranti untuk ujian lapangan:
-  1. Kamera harian (fokus sentuh, zum, flash/torch, simpan DCIM/DocScannerMY).
-  2. Text Scanner Upgrade (ML Kit Document Scanner gaya Snap30 -> penapis -> OCR Offline -> naik taraf AI BYOK -> eksport PDF).
-  3. Ujian In-App Updater manual (Semak Kemaskini -> Muat Turun screen-off -> Auto-Pasang).
+- Ujian In-App Updater daripada versi Fasa 4 ke versi Fasa 4.1 secara langsung dalam aplikasi (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang).
+- Tambah jubin "Imbas Teks" ke panel atas (Edit Quick Settings) dan uji aliran Kongsi Gambar dari WhatsApp -> Imbas Teks (DocScannerMY).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4 - IN-APP UPDATER & SEMAKAN AKHIR)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4.1 - PINTASAN & KONGSI TERUS)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/docscannermy/updater/UpdateNotificationHelper.kt
-- app/src/main/java/com/muzrc/docscannermy/updater/UpdateChecker.kt
-- app/src/main/java/com/muzrc/docscannermy/updater/UpdateDownloadService.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/UpdaterCard.kt
+- app/src/main/java/com/muzrc/docscannermy/tile/QuickTextScanTileService.kt
 
 [DIUBAH]
 - app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/docscannermy/DocScannerApp.kt
 - app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
-- app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
-- app/src/main/java/com/muzrc/docscannermy/engine/TextOcrEngine.kt
-- .github/workflows/build-apk.yml
+- app/src/main/res/values/strings.xml
 - handoff.txt
 
 [DIPADAM]

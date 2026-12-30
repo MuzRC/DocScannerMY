@@ -50,6 +50,23 @@
                 <action android:name="com.muzrc.docscannermy.ACTION_QUICK_TEXT_SCAN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Sokongan panggilan kamera daripada pelancar tersuai atau gerak isyarat -->
+            <intent-filter>
+                <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Terima 1 gambar dikongsi daripada WhatsApp atau Galeri terus ke OCR -->
+            <intent-filter android:label="@string/share_ocr_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- Terima berbilang gambar dikongsi daripada WhatsApp atau Galeri terus ke OCR / PDF -->
+            <intent-filter android:label="@string/share_ocr_label">
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
 
             <meta-data
                 android:name="android.app.shortcuts"
@@ -72,6 +89,21 @@
             android:name=".updater.UpdateDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Quick Settings Tile (Panel Atas) untuk lancarkan Imbas Teks dari mana-mana aplikasi -->
+        <service
+            android:name=".tile.QuickTextScanTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notif_scanner"
+            android:label="@string/tile_quick_text_scan"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
 
     </application>
 

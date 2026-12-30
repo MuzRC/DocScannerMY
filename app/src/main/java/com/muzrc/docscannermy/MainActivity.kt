@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -45,13 +46,14 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: DocScannerViewModel by viewModels()
     private val pendingQuickScan = mutableStateOf(false)
+    private val pendingSharedUris = mutableStateOf<List<Uri>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        if (intent?.action == ACTION_QUICK_TEXT_SCAN) {
-            pendingQuickScan.value = true
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
         }
 
         setContent {
@@ -161,11 +163,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Pintasan Quick Settings Tile atau Shortcut Skrin Utama
             LaunchedEffect(pendingQuickScan.value) {
                 if (pendingQuickScan.value) {
                     pendingQuickScan.value = false
                     viewModel.selectCaptureMode(CaptureMode.TEXT_SCANNER)
                     launchTextScannerUpgrade()
+                }
+            }
+
+            // Gambar dikongsi masuk daripada WhatsApp atau Galeri terus ke skrin Hasil & OCR
+            LaunchedEffect(pendingSharedUris.value) {
+                val incomingUris = pendingSharedUris.value
+                if (incomingUris.isNotEmpty()) {
+                    pendingSharedUris.value = emptyList()
+                    viewModel.loadUrisIntoEditor(
+                        uris = incomingUris,
+                        titlePrefix = "Kongsi Masuk",
+                        runOcrImmediately = true
+                    )
                 }
             }
 
@@ -319,9 +335,64 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == ACTION_QUICK_TEXT_SCAN) {
-            pendingQuickScan.value = true
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(incoming: Intent?) {
+        if (incoming == null) return
+        when (incoming.action) {
+            ACTION_QUICK_TEXT_SCAN -> {
+                pendingQuickScan.value = true
+            }
+            Intent.ACTION_SEND -> {
+                val uris = extractSingleSharedUri(incoming)
+                if (uris.isNotEmpty()) {
+                    pendingSharedUris.value = uris
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris = extractMultipleSharedUris(incoming)
+                if (uris.isNotEmpty()) {
+                    pendingSharedUris.value = uris
+                }
+            }
         }
+    }
+
+    private fun extractSingleSharedUri(intent: Intent): List<Uri> {
+        val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        if (streamUri != null) return listOf(streamUri)
+
+        val clip = intent.clipData ?: return emptyList()
+        if (clip.itemCount > 0) {
+            clip.getItemAt(0)?.uri?.let { return listOf(it) }
+        }
+        return emptyList()
+    }
+
+    private fun extractMultipleSharedUris(intent: Intent): List<Uri> {
+        val extraList: List<Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        }
+        if (!extraList.isNullOrEmpty()) {
+            return extraList.take(20)
+        }
+
+        val clip = intent.clipData ?: return emptyList()
+        val collected = mutableListOf<Uri>()
+        for (i in 0 until clip.itemCount.coerceAtMost(20)) {
+            clip.getItemAt(i)?.uri?.let { collected.add(it) }
+        }
+        return collected
     }
 
     companion object {
