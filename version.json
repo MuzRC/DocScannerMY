@@ -1,11 +1,11 @@
 {
-  "latestVersion": "1.0.18",
-  "versionName": "1.0.18",
-  "versionCode": 18,
-  "fileName": "DocScannerMY-v1.0.18-signed.apk",
-  "size": 148980226,
-  "sha256": "c0366924e340347b98f0395618c487c80907942f0302abdaf462a54a432f5c4d",
+  "latestVersion": "1.0.22",
+  "versionName": "1.0.22",
+  "versionCode": 22,
+  "fileName": "DocScannerMY-v1.0.22-signed.apk",
+  "size": 140703482,
+  "sha256": "32da430896e274a5567dbc53cc1d29be0287913b68fe5a8addb4a8c47776b5e9",
   "updatedAt": "2026-12-30",
-  "releaseNotes": "- Pengesanan wajah yang lebih pintar dan tepat semasa mengambil gambar\n- Imbasan Kod QR kini menjadi lebih pantas dan terus berfungsi tanpa lewat\n- Penambahbaikan pada mod pengesanan latar belakang untuk hasil imbasan yang lebih memuaskan\n- Sokongan tetapan pendedahan cahaya automatik untuk gambar yang lebih jelas dalam pelbagai keadaan pencahayaan\n- Penyesuaian imbangan warna putih automatik untuk warna imej yang lebih semula jadi dan tepat",
-  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.18/DocScannerMY-v1.0.18-signed.apk"
+  "releaseNotes": "- Prestasi aplikasi kini lebih lancar dan stabil, mengurangkan masalah terhenti secara tiba-tiba semasa memproses dokumen bersaiz besar.\n- Ciri",
+  "downloadUrl": "https://github.com/MuzRC/DocScannerMY/releases/download/v1.0.22/DocScannerMY-v1.0.22-signed.apk"
 }
