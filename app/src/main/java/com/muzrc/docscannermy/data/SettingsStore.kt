@@ -38,6 +38,10 @@ class SettingsStore(context: Context) {
             scannerPageLimit = prefs.getInt(KEY_PAGE_LIMIT, 5).coerceIn(1, 20),
             aiCameraEnabled = prefs.getBoolean(KEY_AI_CAMERA_ENABLED, true),
             aiPhotoEnhanceEnabled = prefs.getBoolean(KEY_AI_PHOTO_ENHANCE, true),
+            aiQrScanEnabled = prefs.getBoolean(KEY_AI_QR_SCAN, true),
+            aiFaceAutoFocusEnabled = prefs.getBoolean(KEY_AI_FACE_AF, true),
+            aiSmileShutterEnabled = prefs.getBoolean(KEY_AI_SMILE_SHUTTER, false),
+            aiQualityGuardEnabled = prefs.getBoolean(KEY_AI_QUALITY_GUARD, true),
             preferredExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_EXTENSION_MODE, null)),
             preferredFrontExtensionMode = CameraExtensionOption.fromName(prefs.getString(KEY_FRONT_EXTENSION_MODE, null))
         )
@@ -118,6 +122,26 @@ class SettingsStore(context: Context) {
         _settingsFlow.value = readSettings()
     }
 
+    fun setAiQrScanEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_QR_SCAN, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiFaceAutoFocusEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_FACE_AF, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiSmileShutterEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_SMILE_SHUTTER, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
+    fun setAiQualityGuardEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AI_QUALITY_GUARD, enabled).apply()
+        _settingsFlow.value = readSettings()
+    }
+
     fun setPreferredExtensionMode(option: CameraExtensionOption) {
         prefs.edit().putString(KEY_EXTENSION_MODE, option.name).apply()
         _settingsFlow.value = readSettings()
@@ -144,6 +168,10 @@ class SettingsStore(context: Context) {
         private const val KEY_PAGE_LIMIT = "scanner_page_limit"
         private const val KEY_AI_CAMERA_ENABLED = "ai_camera_enabled"
         private const val KEY_AI_PHOTO_ENHANCE = "ai_photo_enhance_enabled"
+        private const val KEY_AI_QR_SCAN = "ai_qr_scan_enabled"
+        private const val KEY_AI_FACE_AF = "ai_face_af_enabled"
+        private const val KEY_AI_SMILE_SHUTTER = "ai_smile_shutter_enabled"
+        private const val KEY_AI_QUALITY_GUARD = "ai_quality_guard_enabled"
         private const val KEY_EXTENSION_MODE = "camera_extension_mode"
         private const val KEY_FRONT_EXTENSION_MODE = "front_camera_extension_mode"
     }

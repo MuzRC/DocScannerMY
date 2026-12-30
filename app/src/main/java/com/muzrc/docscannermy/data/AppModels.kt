@@ -114,6 +114,13 @@ enum class AiSceneType(val label: String, val shortHint: String) {
     }
 }
 
+enum class AiQualityAlert(val label: String) {
+    NONE(""),
+    KABUR("Agak kabur — pegang stabil atau ketik fokus"),
+    SILAU("Cahaya silau — laras EV atau ubah sudut"),
+    GELAP("Suasana gelap — cuba Lampu Suluh / Mod Malam")
+}
+
 enum class AiTextAction(val label: String, val shortLabel: String) {
     TERJEMAH_BM("Terjemah ke Bahasa Melayu", "Terjemah BM"),
     TERJEMAH_EN("Terjemah ke Bahasa Inggeris", "Terjemah EN"),
@@ -136,6 +143,10 @@ data class AppSettings(
     val scannerPageLimit: Int = 5,
     val aiCameraEnabled: Boolean = true,
     val aiPhotoEnhanceEnabled: Boolean = true,
+    val aiQrScanEnabled: Boolean = true,
+    val aiFaceAutoFocusEnabled: Boolean = true,
+    val aiSmileShutterEnabled: Boolean = false,
+    val aiQualityGuardEnabled: Boolean = true,
     val preferredExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO,
     val preferredFrontExtensionMode: CameraExtensionOption = CameraExtensionOption.AUTO
 ) {

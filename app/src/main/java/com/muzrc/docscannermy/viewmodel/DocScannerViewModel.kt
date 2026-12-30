@@ -21,6 +21,7 @@ import com.muzrc.docscannermy.data.OcrEngineMode
 import com.muzrc.docscannermy.data.ScanSessionItem
 import com.muzrc.docscannermy.engine.AiActionOutcome
 import com.muzrc.docscannermy.engine.AiLiveSceneResult
+import com.muzrc.docscannermy.engine.DetectedQrInfo
 import com.muzrc.docscannermy.engine.AiPhotoEnhancer
 import com.muzrc.docscannermy.engine.ByokKeyTestResult
 import com.muzrc.docscannermy.engine.CameraFlashMode
@@ -297,6 +298,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                         scene = detectedScene,
                         zoomRatio = capturedZoom,
                         applySceneColor = applySceneColor,
+                        applySmartToneAndAwb = settings.aiQualityGuardEnabled,
                         isFrontCamera = isFront,
                         jpegQuality = if (isZoomedSharpen) 95 else 92
                     ).getOrNull()
@@ -343,6 +345,8 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                             "Foto Zum $zoomLabel (Penajaman HD) disimpan ke Galeri"
                         enhancedBytes != null && detectedScene != AiSceneType.UMUM ->
                             "Foto AI (${detectedScene.label}) disimpan ke Galeri"
+                        enhancedBytes != null ->
+                            "Foto AI (Auto Cahaya & Warna) disimpan ke Galeri"
                         else ->
                             "Foto disimpan ke Galeri (DCIM/DocScannerMY)"
                     }
@@ -944,6 +948,42 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
     fun setShowCameraGrid(enabled: Boolean) = settingsStore.setShowCameraGrid(enabled)
     fun setScannerPageLimit(limit: Int) = settingsStore.setScannerPageLimit(limit)
     fun setAiPhotoEnhanceEnabled(enabled: Boolean) = settingsStore.setAiPhotoEnhanceEnabled(enabled)
+    fun setAiQrScanEnabled(enabled: Boolean) = settingsStore.setAiQrScanEnabled(enabled)
+    fun setAiFaceAutoFocusEnabled(enabled: Boolean) = settingsStore.setAiFaceAutoFocusEnabled(enabled)
+    fun setAiSmileShutterEnabled(enabled: Boolean) = settingsStore.setAiSmileShutterEnabled(enabled)
+    fun setAiQualityGuardEnabled(enabled: Boolean) = settingsStore.setAiQualityGuardEnabled(enabled)
+
+    fun openDetectedQr(qr: DetectedQrInfo) {
+        val target = qr.actionUri?.trim().orEmpty()
+        if (target.isBlank()) {
+            copyDetectedQr(qr)
+            return
+        }
+        viewModelScope.launch {
+            val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            _events.emit(
+                UiEvent.LaunchActivityIntent(
+                    intent = viewIntent,
+                    fallbackMessage = "Tiada aplikasi dapat membuka pautan QR ini."
+                )
+            )
+        }
+    }
+
+    fun copyDetectedQr(qr: DetectedQrInfo) {
+        val text = qr.copyText.trim()
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            val msg = if (qr.isWifi) {
+                "Kata laluan / SSID Wi-Fi disalin ke papan keratan."
+            } else {
+                "Kandungan QR disalin ke papan keratan."
+            }
+            _events.emit(UiEvent.CopyText(text = text, toastMessage = msg))
+        }
+    }
     fun setPreferredExtensionMode(option: CameraExtensionOption) = settingsStore.setPreferredExtensionMode(option)
     fun setPreferredFrontExtensionMode(option: CameraExtensionOption) = settingsStore.setPreferredFrontExtensionMode(option)
 

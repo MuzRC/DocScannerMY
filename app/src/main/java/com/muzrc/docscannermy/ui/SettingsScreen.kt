@@ -90,6 +90,10 @@ fun SettingsScreen(
     onSelectOcrEngine: (OcrEngineMode) -> Unit,
     onToggleAiCamera: (Boolean) -> Unit,
     onToggleAiPhotoEnhance: (Boolean) -> Unit,
+    onToggleAiQrScan: (Boolean) -> Unit,
+    onToggleAiFaceAutoFocus: (Boolean) -> Unit,
+    onToggleAiSmileShutter: (Boolean) -> Unit,
+    onToggleAiQualityGuard: (Boolean) -> Unit,
     onSelectExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectFrontExtensionMode: (CameraExtensionOption) -> Unit,
     onSelectDefaultMode: (CaptureMode) -> Unit,
@@ -169,16 +173,40 @@ fun SettingsScreen(
                     }
 
                     SettingsSwitchRow(
-                        title = "AI Kamera Langsung (Depan & Belakang)",
-                        subtitle = "Auto-kesan dokumen/adegan di belakang serta Potret & Cahaya Malap pada kamera depan",
+                        title = "AI Kamera Pintar (Depan & Belakang)",
+                        subtitle = "Pengesan wajah sebenar, adegan tepat (Dokumen, Makanan, Landskap, Malam) & penjejak muka",
                         checked = settings.aiCameraEnabled,
                         onCheckedChange = onToggleAiCamera
                     )
                     SettingsSwitchRow(
-                        title = "Penambahbaik Warna & Swafoto AI",
-                        subtitle = "Laraskan warna adegan dan cerahkan swafoto cahaya malap secara semula jadi",
+                        title = "Penambahbaik Warna, Auto-AWB & Swafoto",
+                        subtitle = "Betulkan tona lampu, angkat bayang gelap tanpa silau, dan cerahkan swafoto malap",
                         checked = settings.aiPhotoEnhanceEnabled,
                         onCheckedChange = onToggleAiPhotoEnhance
+                    )
+                    SettingsSwitchRow(
+                        title = "Pengimbas QR & Kod Bar Langsung",
+                        subtitle = "Kesan pautan, Wi-Fi, telefon & kod produk terus daripada paparan kamera biasa",
+                        checked = settings.aiQrScanEnabled,
+                        onCheckedChange = onToggleAiQrScan
+                    )
+                    SettingsSwitchRow(
+                        title = "Auto-Fokus Wajah & Amaran Mata Tertutup",
+                        subtitle = "Kunci fokus tepat pada muka dan beri amaran jika mata tertutup sebelum tangkap",
+                        checked = settings.aiFaceAutoFocusEnabled,
+                        onCheckedChange = onToggleAiFaceAutoFocus
+                    )
+                    SettingsSwitchRow(
+                        title = "Auto-Tangkap Bila Senyum (Smile Shutter)",
+                        subtitle = "Tangkap gambar secara automatik apabila senyuman jelas dikesan pada wajah",
+                        checked = settings.aiSmileShutterEnabled,
+                        onCheckedChange = onToggleAiSmileShutter
+                    )
+                    SettingsSwitchRow(
+                        title = "AI Pengawal Kualiti & Cahaya Aktif",
+                        subtitle = "Beri amaran kabur/silau/gelap dan bantu laras EV automatik dalam ruang malap",
+                        checked = settings.aiQualityGuardEnabled,
+                        onCheckedChange = onToggleAiQualityGuard
                     )
 
                     Text(

@@ -12,17 +12,15 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Penambahbaik foto automatik berasaskan adegan AI & penajaman khusus zum (100% luar talian):
- * - Makanan: tona hangat & tepu lembut supaya warna hidangan lebih menyerlah
- * - Landskap: warna alam & langit lebih hidup dengan kontras seimbang
- * - Cahaya Malap: angkat kecerahan lembut + kontras terkawal
- * - Dokumen: kejelasan kontras ringan tanpa menjejaskan warna asal
- * - Zum >= 1.5x: kekalkan resolusi tinggi (sehingga 4096 px, JPEG 95%) dan terapkan penajaman tepi
- *   berambang (thresholded unsharp mask) baris demi baris (~75 KB RAM) supaya huruf & butiran kekal tajam
- *   tanpa menaikkan bintik hingar (noise) pada kawasan rata.
+ * Enjin Penambahbaik Foto Pintar (100% luar talian & jimat RAM):
+ * 1. Imbangan Putih Automatik (Auto White Balance teredam) + Angkat Bayang Gelap (Adaptive Shadow Lift)
+ *    dengan perlindungan kawasan terang (Highlight Protection) menerusi jadual LUT baris demi baris.
+ * 2. Profil warna mengikut adegan AI (Makanan, Landskap, Malam, Dokumen, Swafoto kamera depan).
+ * 3. Penajaman tepi khusus zum >= 1.45x (thresholded unsharp mask baris demi baris, 4096 px & JPEG 95%).
  */
 object AiPhotoEnhancer {
 
@@ -33,6 +31,7 @@ object AiPhotoEnhancer {
         scene: AiSceneType,
         zoomRatio: Float = 1f,
         applySceneColor: Boolean = true,
+        applySmartToneAndAwb: Boolean = true,
         isFrontCamera: Boolean = false,
         jpegQuality: Int = 92
     ): Result<ByteArray?> = withContext(Dispatchers.Default) {
@@ -41,8 +40,9 @@ object AiPhotoEnhancer {
         val needsRearSceneColor = !isFrontCamera && applySceneColor &&
             scene != AiSceneType.UMUM && scene != AiSceneType.POTRET
         val needsZoomSharpen = !isFrontCamera && zoomRatio >= ZOOM_SHARPEN_THRESHOLD
+        val allowSmartTone = applySceneColor && applySmartToneAndAwb
 
-        if (!needsFrontSelfieEnhance && !needsRearSceneColor && !needsZoomSharpen) {
+        if (!needsFrontSelfieEnhance && !needsRearSceneColor && !needsZoomSharpen && !allowSmartTone) {
             return@withContext Result.success(null)
         }
 
@@ -54,7 +54,22 @@ object AiPhotoEnhancer {
                 ?: return@runCatching null
 
             var working: Bitmap = decoded
+            var modified = false
             try {
+                // Langkah 1: Auto White Balance & Adaptive Shadow Lift (hanya jika gambar benar-benar memerlukannya)
+                if (allowSmartTone) {
+                    val toneAdjusted = applySmartAwbAndShadowLiftIfNeeded(
+                        source = working,
+                        isFrontCamera = isFrontCamera
+                    )
+                    if (toneAdjusted !== working) {
+                        if (working !== decoded) working.recycle()
+                        working = toneAdjusted
+                        modified = true
+                    }
+                }
+
+                // Langkah 2: Profil warna mengikut adegan AI
                 if (needsFrontSelfieEnhance) {
                     val selfieEnhanced = applyFrontSelfieProfile(
                         source = working,
@@ -63,15 +78,18 @@ object AiPhotoEnhancer {
                     if (selfieEnhanced !== working) {
                         if (working !== decoded) working.recycle()
                         working = selfieEnhanced
+                        modified = true
                     }
                 } else if (needsRearSceneColor) {
                     val colored = applySceneColorProfile(working, scene)
                     if (colored !== working) {
                         if (working !== decoded) working.recycle()
                         working = colored
+                        modified = true
                     }
                 }
 
+                // Langkah 3: Penajaman tepi khusus zum HD
                 if (needsZoomSharpen) {
                     val strength = when {
                         zoomRatio >= 4.0f -> 0.30f
@@ -82,7 +100,12 @@ object AiPhotoEnhancer {
                     if (sharpened !== working) {
                         if (working !== decoded) working.recycle()
                         working = sharpened
+                        modified = true
                     }
+                }
+
+                if (!modified) {
+                    return@runCatching null
                 }
 
                 val baos = ByteArrayOutputStream()
@@ -102,6 +125,129 @@ object AiPhotoEnhancer {
     }
 
     /**
+     * Menganalisis keseimbangan warna (AWB) dan kecerahan bayang gelap pada sampel imej.
+     * Jika terdapat tona warna melencong (contohnya lampu kalimantang hijau/kuning) atau bayang gelap,
+     * terapkan pembetulan semula jadi melalui LUT 256-entri baris demi baris sambil melindungi kawasan terang.
+     */
+    fun applySmartAwbAndShadowLiftIfNeeded(
+        source: Bitmap,
+        isFrontCamera: Boolean = false
+    ): Bitmap {
+        val w = source.width
+        val h = source.height
+        if (w < 32 || h < 32) return source
+
+        val stepX = (w / 64).coerceAtLeast(2)
+        val stepY = (h / 48).coerceAtLeast(2)
+        val sampleRow = IntArray(w)
+
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var sumLuma = 0L
+        var darkCount = 0L
+        var brightCount = 0L
+        var totalSamples = 0L
+
+        var y = 0
+        while (y < h) {
+            source.getPixels(sampleRow, 0, w, 0, y, w, 1)
+            var x = 0
+            while (x < w) {
+                val p = sampleRow[x]
+                val r = (p ushr 16) and 0xFF
+                val g = (p ushr 8) and 0xFF
+                val b = p and 0xFF
+                val luma = (r + (g shl 1) + b) shr 2
+
+                // Abaikan piksel terlalu tepu/hitam pekat daripada statistik AWB
+                if (luma in 24..235) {
+                    sumR += r
+                    sumG += g
+                    sumB += b
+                }
+                sumLuma += luma
+                if (luma < 64) darkCount++
+                if (luma > 220) brightCount++
+                totalSamples++
+                x += stepX
+            }
+            y += stepY
+        }
+
+        if (totalSamples < 64L) return source
+
+        val meanLuma = sumLuma.toFloat() / totalSamples.toFloat()
+        val darkRatio = darkCount.toFloat() / totalSamples.toFloat()
+        val brightRatio = brightCount.toFloat() / totalSamples.toFloat()
+
+        // Imbangan putih teredam (dampened gray-world) supaya warna kekal semula jadi
+        val avgR = sumR.toFloat().coerceAtLeast(1f)
+        val avgG = sumG.toFloat().coerceAtLeast(1f)
+        val avgB = sumB.toFloat().coerceAtLeast(1f)
+        val avgGray = (avgR + avgG + avgB) / 3f
+
+        val awbBlend = if (isFrontCamera) 0.24f else 0.36f
+        val gainR = (1f + ((avgGray / avgR) - 1f) * awbBlend).coerceIn(0.92f, 1.10f)
+        val gainG = (1f + ((avgGray / avgG) - 1f) * awbBlend).coerceIn(0.92f, 1.08f)
+        val gainB = (1f + ((avgGray / avgB) - 1f) * awbBlend).coerceIn(0.92f, 1.12f)
+
+        val awbDeviation = max(abs(gainR - 1f), max(abs(gainG - 1f), abs(gainB - 1f)))
+        val needsAwb = awbDeviation >= 0.025f
+
+        // Angkat bayang gelap secara adaptif tanpa membakar langit/lampu terang
+        val shadowLiftStrength = when {
+            meanLuma < 110f || darkRatio > 0.38f -> {
+                val base = ((118f - meanLuma) / 145f).coerceIn(0.08f, if (isFrontCamera) 0.24f else 0.34f)
+                if (brightRatio > 0.20f) base * 0.72f else base
+            }
+            else -> 0f
+        }
+        val needsShadowLift = shadowLiftStrength >= 0.06f
+
+        if (!needsAwb && !needsShadowLift) {
+            return source
+        }
+
+        val effGainR = if (needsAwb) gainR else 1f
+        val effGainG = if (needsAwb) gainG else 1f
+        val effGainB = if (needsAwb) gainB else 1f
+
+        val lutR = buildChannelLut(effGainR, shadowLiftStrength)
+        val lutG = buildChannelLut(effGainG, shadowLiftStrength)
+        val lutB = buildChannelLut(effGainB, shadowLiftStrength)
+
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val rowBuf = IntArray(w)
+        for (row in 0 until h) {
+            source.getPixels(rowBuf, 0, w, 0, row, w, 1)
+            for (x in 0 until w) {
+                val p = rowBuf[x]
+                val nR = lutR[(p ushr 16) and 0xFF]
+                val nG = lutG[(p ushr 8) and 0xFF]
+                val nB = lutB[p and 0xFF]
+                rowBuf[x] = (p and 0xFF000000.toInt()) or (nR shl 16) or (nG shl 8) or nB
+            }
+            out.setPixels(rowBuf, 0, w, 0, row, w, 1)
+        }
+        return out
+    }
+
+    private fun buildChannelLut(gain: Float, shadowLift: Float): IntArray {
+        return IntArray(256) { v ->
+            val scaled = ((v / 255f) * gain).coerceIn(0f, 1f)
+            // Keluk angkat bayang gelap yang mengecil ke 0 pada highlight tinggi (1 - t)^2
+            val inv = 1f - scaled
+            val lifted = if (shadowLift > 0f) {
+                (scaled + shadowLift * inv * inv * scaled * 3.1f).coerceIn(0f, 1f)
+            } else {
+                scaled
+            }
+            (lifted * 255f).roundToInt().coerceIn(0, 255)
+        }
+    }
+
+    /**
      * Penambahbaik swafoto lembut khas kamera depan (mengekalkan tona kulit semula jadi):
      * - Cahaya Malap: angkat kecerahan wajah lembut tanpa mengkelabukan kulit
      * - Potret biasa: serlahkan seri semula jadi dengan kontras & kehangatan minimum
@@ -111,17 +257,17 @@ object AiPhotoEnhancer {
         val tone = if (isLowLight) {
             ColorMatrix(
                 floatArrayOf(
-                    1.07f, 0f, 0f, 0f, 16f,
-                    0f, 1.06f, 0f, 0f, 15f,
-                    0f, 0f, 1.04f, 0f, 12f,
+                    1.06f, 0f, 0f, 0f, 12f,
+                    0f, 1.05f, 0f, 0f, 11f,
+                    0f, 0f, 1.03f, 0f, 9f,
                     0f, 0f, 0f, 1f, 0f
                 )
             )
         } else {
             ColorMatrix(
                 floatArrayOf(
-                    1.04f, 0f, 0f, 0f, 6f,
-                    0f, 1.03f, 0f, 0f, 5f,
+                    1.03f, 0f, 0f, 0f, 5f,
+                    0f, 1.02f, 0f, 0f, 4f,
                     0f, 0f, 1.01f, 0f, 3f,
                     0f, 0f, 0f, 1f, 0f
                 )
@@ -196,7 +342,6 @@ object AiPhotoEnhancer {
                 val lapG = (cG shl 2) - ((u ushr 8) and 0xFF) - ((d ushr 8) and 0xFF) - ((l ushr 8) and 0xFF) - ((r ushr 8) and 0xFF)
                 val lapB = (cB shl 2) - (u and 0xFF) - (d and 0xFF) - (l and 0xFF) - (r and 0xFF)
 
-                // Luma edge gate supaya kawasan rata/gelap tidak menaikkan hingar digital
                 val lumaLap = abs((lapR + (lapG shl 1) + lapB) shr 2)
                 if (lumaLap <= edgeLimit) {
                     outRow[x] = c
@@ -209,13 +354,10 @@ object AiPhotoEnhancer {
             }
 
             out.setPixels(outRow, 0, w, 0, y, w, 1)
-
-            // Anjak baris untuk iterasi seterusnya
             System.arraycopy(currRow, 0, prevRow, 0, w)
             System.arraycopy(nextRow, 0, currRow, 0, w)
         }
 
-        // Baris terakhir disalin terus
         out.setPixels(currRow, 0, w, 0, h - 1, w, 1)
         return out
     }
@@ -223,12 +365,12 @@ object AiPhotoEnhancer {
     private fun buildSceneColorMatrix(scene: AiSceneType): ColorMatrix? {
         return when (scene) {
             AiSceneType.MAKANAN -> {
-                val sat = ColorMatrix().apply { setSaturation(1.16f) }
+                val sat = ColorMatrix().apply { setSaturation(1.15f) }
                 val warmContrast = ColorMatrix(
                     floatArrayOf(
-                        1.08f, 0f, 0f, 0f, 6f,
-                        0f, 1.04f, 0f, 0f, 3f,
-                        0f, 0f, 0.96f, 0f, -4f,
+                        1.07f, 0f, 0f, 0f, 5f,
+                        0f, 1.03f, 0f, 0f, 3f,
+                        0f, 0f, 0.96f, 0f, -3f,
                         0f, 0f, 0f, 1f, 0f
                     )
                 )
@@ -236,14 +378,14 @@ object AiPhotoEnhancer {
                 sat
             }
             AiSceneType.LANDSKAP -> {
-                val sat = ColorMatrix().apply { setSaturation(1.18f) }
-                val vivid = createContrastBrightnessMatrix(contrast = 1.08f, brightness = 4f)
+                val sat = ColorMatrix().apply { setSaturation(1.16f) }
+                val vivid = createContrastBrightnessMatrix(contrast = 1.07f, brightness = 4f)
                 sat.postConcat(vivid)
                 sat
             }
             AiSceneType.MALAM -> {
-                val sat = ColorMatrix().apply { setSaturation(1.06f) }
-                val lift = createContrastBrightnessMatrix(contrast = 1.10f, brightness = 18f)
+                val sat = ColorMatrix().apply { setSaturation(1.05f) }
+                val lift = createContrastBrightnessMatrix(contrast = 1.08f, brightness = 12f)
                 sat.postConcat(lift)
                 sat
             }

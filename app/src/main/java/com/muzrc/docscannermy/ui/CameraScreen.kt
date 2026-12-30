@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
@@ -55,9 +57,14 @@ import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +91,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -98,6 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.muzrc.docscannermy.data.AiQualityAlert
 import com.muzrc.docscannermy.data.AiSceneType
 import com.muzrc.docscannermy.data.AppErrorLogger
 import com.muzrc.docscannermy.data.AppSettings
@@ -105,6 +116,7 @@ import com.muzrc.docscannermy.data.CameraExtensionOption
 import com.muzrc.docscannermy.data.CaptureMode
 import com.muzrc.docscannermy.engine.AiLiveSceneResult
 import com.muzrc.docscannermy.engine.AiSceneAnalyzer
+import com.muzrc.docscannermy.engine.DetectedQrInfo
 import com.muzrc.docscannermy.engine.CameraExtensionsHelper
 import com.muzrc.docscannermy.engine.CameraFlashMode
 import com.muzrc.docscannermy.engine.CameraGalleryHelper
@@ -132,6 +144,8 @@ fun CameraScreen(
     onCycleExtensionMode: () -> Unit,
     onExtensionResolved: (CameraExtensionOption, List<CameraExtensionOption>, List<CameraExtensionOption>) -> Unit,
     onLiveSceneDetected: (AiLiveSceneResult) -> Unit,
+    onOpenQr: (DetectedQrInfo) -> Unit,
+    onCopyQr: (DetectedQrInfo) -> Unit,
     onToggleFacing: () -> Unit,
     onZoomChanged: (Float) -> Unit,
     onPhotoCaptured: (File) -> Unit,
@@ -160,8 +174,19 @@ fun CameraScreen(
     var exposureMinIndex by remember { mutableIntStateOf(-4) }
     var exposureMaxIndex by remember { mutableIntStateOf(4) }
     var exposureIndex by remember { mutableIntStateOf(0) }
+    var manualEvOverride by remember { mutableStateOf(false) }
+    var lastAutoEvAtMs by remember { mutableLongStateOf(0L) }
+
+    // Penjejak Auto-Fokus Wajah, Smile Shutter & QR
+    var lastFaceAfAtMs by remember { mutableLongStateOf(0L) }
+    var lastFaceAfX by remember { mutableFloatStateOf(-1f) }
+    var lastFaceAfY by remember { mutableFloatStateOf(-1f) }
+    var lastSmileCaptureAtMs by remember { mutableLongStateOf(0L) }
+    var dismissedQrRaw by remember { mutableStateOf<String?>(null) }
 
     val latestAiEnabled by rememberUpdatedState(settings.aiCameraEnabled)
+    val latestQrEnabled by rememberUpdatedState(settings.aiQrScanEnabled)
+    val latestQualityGuardEnabled by rememberUpdatedState(settings.aiQualityGuardEnabled)
     val latestUseFront by rememberUpdatedState(uiState.useFrontCamera)
     val latestMode by rememberUpdatedState(uiState.activeMode)
     val latestIsCapturing by rememberUpdatedState(uiState.isCapturing || isShutterBusy)
@@ -196,9 +221,120 @@ fun CameraScreen(
             exposureMinIndex = exp.exposureCompensationRange.lower
             exposureMaxIndex = exp.exposureCompensationRange.upper
             exposureIndex = 0
+            manualEvOverride = false
             cam.cameraControl.setExposureCompensationIndex(0)
         } else {
             showExposureControls = false
+        }
+    }
+
+    // Auto-Fokus tepat pada wajah apabila wajah dikesan (dengan jeda supaya fokus kekal lancar)
+    LaunchedEffect(
+        boundCamera,
+        previewViewRef,
+        settings.aiCameraEnabled,
+        settings.aiFaceAutoFocusEnabled,
+        uiState.liveScene.primaryFace,
+        uiState.activeMode
+    ) {
+        if (!settings.aiCameraEnabled || !settings.aiFaceAutoFocusEnabled || uiState.activeMode != CaptureMode.CAMERA) {
+            return@LaunchedEffect
+        }
+        val face = uiState.liveScene.primaryFace ?: return@LaunchedEffect
+        val cam = boundCamera ?: return@LaunchedEffect
+        val pv = previewViewRef ?: return@LaunchedEffect
+        if (pv.width <= 0 || pv.height <= 0 || uiState.isCapturing || isShutterBusy) return@LaunchedEffect
+
+        val now = System.currentTimeMillis()
+        val movedFar = lastFaceAfX < 0f ||
+            abs(face.centerX - lastFaceAfX) > 0.12f ||
+            abs(face.centerY - lastFaceAfY) > 0.12f
+
+        if (movedFar || now - lastFaceAfAtMs >= 2000L) {
+            lastFaceAfAtMs = now
+            lastFaceAfX = face.centerX
+            lastFaceAfY = face.centerY
+            runCatching {
+                val pt = pv.meteringPointFactory.createPoint(
+                    face.centerX * pv.width,
+                    face.centerY * pv.height
+                )
+                val afAction = FocusMeteringAction.Builder(
+                    pt,
+                    FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                )
+                    .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                    .build()
+                cam.cameraControl.startFocusAndMetering(afAction)
+            }
+        }
+    }
+
+    // Auto-Laras Cahaya (AI Auto-EV Assist) jika suasana terlalu gelap atau terlalu silau
+    LaunchedEffect(
+        boundCamera,
+        exposureSupported,
+        manualEvOverride,
+        settings.aiCameraEnabled,
+        settings.aiQualityGuardEnabled,
+        uiState.liveScene.averageLuma,
+        uiState.liveScene.highlightClipRatio
+    ) {
+        if (!exposureSupported || manualEvOverride || !settings.aiCameraEnabled || !settings.aiQualityGuardEnabled) {
+            return@LaunchedEffect
+        }
+        val cam = boundCamera ?: return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (now - lastAutoEvAtMs < 1600L) return@LaunchedEffect
+
+        val luma = uiState.liveScene.averageLuma
+        val glare = uiState.liveScene.highlightClipRatio
+        val targetEv = when {
+            glare >= 0.34f -> (-1).coerceIn(exposureMinIndex, exposureMaxIndex)
+            luma < 38 -> 2.coerceIn(exposureMinIndex, exposureMaxIndex)
+            luma < 50 -> 1.coerceIn(exposureMinIndex, exposureMaxIndex)
+            luma in 72..205 && glare < 0.18f -> 0
+            else -> exposureIndex
+        }
+        if (targetEv != exposureIndex) {
+            lastAutoEvAtMs = now
+            exposureIndex = targetEv
+            runCatching { cam.cameraControl.setExposureCompensationIndex(targetEv) }
+        }
+    }
+
+    // Auto-Tangkap Bila Senyum (Smile Shutter) apabila diaktifkan di Tetapan
+    LaunchedEffect(
+        settings.aiCameraEnabled,
+        settings.aiSmileShutterEnabled,
+        uiState.liveScene.smileTriggerReady,
+        uiState.activeMode,
+        hasCameraPermission
+    ) {
+        if (!settings.aiCameraEnabled ||
+            !settings.aiSmileShutterEnabled ||
+            !hasCameraPermission ||
+            uiState.activeMode != CaptureMode.CAMERA ||
+            !uiState.liveScene.smileTriggerReady ||
+            uiState.isCapturing ||
+            isShutterBusy
+        ) {
+            return@LaunchedEffect
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastSmileCaptureAtMs < 3500L) return@LaunchedEffect
+        val cap = imageCapture ?: return@LaunchedEffect
+
+        lastSmileCaptureAtMs = now
+        isShutterBusy = true
+        try {
+            shutterFlashVisible = true
+            delay(80)
+            shutterFlashVisible = false
+            CameraGalleryHelper.capturePhotoToTempFile(context, cap)
+                .onSuccess { file -> onPhotoCaptured(file) }
+        } finally {
+            isShutterBusy = false
         }
     }
 
@@ -296,7 +432,7 @@ fun CameraScreen(
                 var cameraProvider: ProcessCameraProvider? = null
                 val analysisExecutor = Executors.newSingleThreadExecutor()
                 val analyzer = AiSceneAnalyzer(
-                    minIntervalMs = 700L,
+                    minIntervalMs = 550L,
                     isAnalysisEnabled = {
                         // Aktif untuk kamera depan & belakang; henti seketika semasa shutter atau zum tinggi (>= 3x)
                         latestAiEnabled &&
@@ -305,6 +441,8 @@ fun CameraScreen(
                             latestZoomRatio < 3.0f
                     },
                     isFrontCamera = { latestUseFront },
+                    isQrScanEnabled = { latestQrEnabled },
+                    isQualityGuardEnabled = { latestQualityGuardEnabled },
                     onResult = { sceneResult ->
                         ContextCompat.getMainExecutor(context).execute {
                             latestOnSceneDetected(sceneResult)
@@ -483,6 +621,33 @@ fun CameraScreen(
                     drawLine(strokeColor, Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height), strokeWidth = 1.5f)
                     drawLine(strokeColor, Offset(0f, thirdH), Offset(size.width, thirdH), strokeWidth = 1.5f)
                     drawLine(strokeColor, Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f), strokeWidth = 1.5f)
+                }
+            }
+
+            // Bingkai Penjejak Wajah Pintar (hanya muncul apabila wajah sebenar dikesan)
+            val trackedFace = uiState.liveScene.primaryFace
+            if (settings.aiCameraEnabled &&
+                settings.aiFaceAutoFocusEnabled &&
+                uiState.activeMode == CaptureMode.CAMERA &&
+                trackedFace != null
+            ) {
+                val boxColor = when {
+                    trackedFace.eyesClosed -> Color(0xFFFBBF24)
+                    settings.aiSmileShutterEnabled && trackedFace.isSmiling -> Color(0xFF34D399)
+                    else -> Color(0xFF2DD4BF)
+                }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val leftPx = trackedFace.left * size.width
+                    val topPx = trackedFace.top * size.height
+                    val boxW = ((trackedFace.right - trackedFace.left) * size.width).coerceAtLeast(48.dp.toPx())
+                    val boxH = ((trackedFace.bottom - trackedFace.top) * size.height).coerceAtLeast(48.dp.toPx())
+                    drawRoundRect(
+                        color = boxColor.copy(alpha = 0.85f),
+                        topLeft = Offset(leftPx, topPx),
+                        size = Size(boxW, boxH),
+                        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
                 }
             }
 
@@ -717,6 +882,7 @@ fun CameraScreen(
                             value = exposureIndex.toFloat(),
                             onValueChange = { raw ->
                                 val idx = raw.roundToInt().coerceIn(exposureMinIndex, exposureMaxIndex)
+                                manualEvOverride = true
                                 exposureIndex = idx
                                 boundCamera?.cameraControl?.setExposureCompensationIndex(idx)
                             },
@@ -733,6 +899,7 @@ fun CameraScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF2DD4BF),
                                 modifier = Modifier.clickable {
+                                    manualEvOverride = false
                                     exposureIndex = 0
                                     boundCamera?.cameraControl?.setExposureCompensationIndex(0)
                                 }
@@ -814,9 +981,143 @@ fun CameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Paparan AI Scene Langsung untuk kamera belakang & depan (diutamakan bila tidak dalam zum digital tinggi)
+            // Paparan AI Pintar Langsung: Kad QR/Kod Bar, Amaran Kualiti/Mata Tertutup & Lencana Adegan/Wajah
             if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission && settings.aiCameraEnabled && uiState.zoomRatio < 3.0f) {
                 val live = uiState.liveScene
+
+                // 1. Kad Terapung Pengimbas QR & Kod Bar Langsung
+                val qr = live.detectedQr
+                if (!uiState.useFrontCamera && settings.aiQrScanEnabled && qr != null && qr.rawValue != dismissedQrRaw) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF0F172A).copy(alpha = 0.92f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(18.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (qr.isWifi) Icons.Rounded.Wifi else Icons.Rounded.QrCodeScanner,
+                                contentDescription = null,
+                                tint = Color(0xFF38BDF8),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = qr.displayTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = qr.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFBAE6FD),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!qr.actionUri.isNullOrBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF0284C7),
+                                    modifier = Modifier.clickable { onOpenQr(qr) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.OpenInNew,
+                                            contentDescription = "Buka",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Buka",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                            IconButton(
+                                onClick = { onCopyQr(qr) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Salin QR",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { dismissedQrRaw = qr.rawValue },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Tutup QR",
+                                    tint = Color.White.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. Amaran Kualiti Langsung (Mata Tertutup / Kabur / Silau / Gelap)
+                val qualityWarningText = when {
+                    live.faceCount > 0 && live.anyEyesClosed ->
+                        "Mata tertutup dikesan — tunggu seketika"
+                    settings.aiQualityGuardEnabled && live.qualityAlert != AiQualityAlert.NONE ->
+                        live.qualityAlert.label
+                    else -> null
+                }
+                if (qualityWarningText != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF78350F).copy(alpha = 0.90f),
+                        modifier = Modifier.border(
+                            1.dp,
+                            Color(0xFFFBBF24).copy(alpha = 0.7f),
+                            RoundedCornerShape(14.dp)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = Color(0xFFFDE68A),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = qualityWarningText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFEF3C7),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // 3. Lencana Dokumen / Wajah / Adegan AI (Tepat tanpa salah kesan perabot)
                 if (!uiState.useFrontCamera && (live.hasStrongDocumentText || live.scene == AiSceneType.DOKUMEN)) {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
@@ -857,7 +1158,19 @@ fun CameraScreen(
                             }
                         }
                     }
-                } else if (live.scene != AiSceneType.UMUM) {
+                } else if (live.scene != AiSceneType.UMUM || live.faceCount > 0) {
+                    val sceneBadgeText = when {
+                        live.faceCount > 0 && settings.aiSmileShutterEnabled -> {
+                            val prefix = if (uiState.useFrontCamera) "AI Swafoto" else "AI Potret"
+                            "$prefix • ${live.faceCount} Wajah (Senyum Auto)"
+                        }
+                        live.faceCount > 0 -> {
+                            val prefix = if (uiState.useFrontCamera) "AI Swafoto" else "AI Potret"
+                            "$prefix • ${live.faceCount} Wajah"
+                        }
+                        uiState.useFrontCamera -> "AI Swafoto • ${live.scene.label}"
+                        else -> "AI • ${live.scene.label}"
+                    }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = Color.Black.copy(alpha = 0.65f),
@@ -873,11 +1186,12 @@ fun CameraScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = when (live.scene) {
-                                    AiSceneType.MAKANAN -> Icons.Rounded.Restaurant
-                                    AiSceneType.LANDSKAP -> Icons.Rounded.Landscape
-                                    AiSceneType.MALAM -> Icons.Rounded.NightsStay
-                                    AiSceneType.POTRET -> Icons.Rounded.Face
+                                imageVector = when {
+                                    live.faceCount > 0 && settings.aiSmileShutterEnabled -> Icons.Rounded.SentimentSatisfiedAlt
+                                    live.faceCount > 0 || live.scene == AiSceneType.POTRET -> Icons.Rounded.Face
+                                    live.scene == AiSceneType.MAKANAN -> Icons.Rounded.Restaurant
+                                    live.scene == AiSceneType.LANDSKAP -> Icons.Rounded.Landscape
+                                    live.scene == AiSceneType.MALAM -> Icons.Rounded.NightsStay
                                     else -> Icons.Rounded.AutoAwesome
                                 },
                                 contentDescription = null,
@@ -885,11 +1199,7 @@ fun CameraScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = if (uiState.useFrontCamera) {
-                                    "AI Swafoto • ${live.scene.label}"
-                                } else {
-                                    "AI • ${live.scene.label}"
-                                },
+                                text = sceneBadgeText,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
