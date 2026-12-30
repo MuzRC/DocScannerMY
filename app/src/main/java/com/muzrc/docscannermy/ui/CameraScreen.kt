@@ -7,6 +7,8 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
@@ -36,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.DocumentScanner
@@ -60,12 +63,16 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -103,8 +110,11 @@ import com.muzrc.docscannermy.viewmodel.CameraUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun CameraScreen(
@@ -138,10 +148,22 @@ fun CameraScreen(
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     var focusTapOffset by remember { mutableStateOf<Offset?>(null) }
     var shutterFlashVisible by remember { mutableStateOf(false) }
+    var isShutterBusy by remember { mutableStateOf(false) }
+
+    // Julat zum & pendedahan cahaya (EV) sebenar perkakasan kamera
+    var hardwareMinZoom by remember { mutableFloatStateOf(1f) }
+    var hardwareMaxZoom by remember { mutableFloatStateOf(8f) }
+    var showExposureControls by remember { mutableStateOf(false) }
+    var exposureSupported by remember { mutableStateOf(false) }
+    var exposureMinIndex by remember { mutableIntStateOf(-4) }
+    var exposureMaxIndex by remember { mutableIntStateOf(4) }
+    var exposureIndex by remember { mutableIntStateOf(0) }
 
     val latestAiEnabled by rememberUpdatedState(settings.aiCameraEnabled)
     val latestUseFront by rememberUpdatedState(uiState.useFrontCamera)
     val latestMode by rememberUpdatedState(uiState.activeMode)
+    val latestIsCapturing by rememberUpdatedState(uiState.isCapturing || isShutterBusy)
+    val latestZoomRatio by rememberUpdatedState(uiState.zoomRatio)
     val latestOnSceneDetected by rememberUpdatedState(onLiveSceneDetected)
     val latestOnExtensionResolved by rememberUpdatedState(onExtensionResolved)
 
@@ -158,13 +180,51 @@ fun CameraScreen(
         }
     }
 
-    // Kemas kini zum kamera
+    // Kemas kini julat perkakasan (Zum & EV) apabila kamera diikat
+    LaunchedEffect(boundCamera) {
+        val cam = boundCamera ?: return@LaunchedEffect
+        val zs = cam.cameraInfo.zoomState.value
+        hardwareMinZoom = zs?.minZoomRatio ?: 1f
+        hardwareMaxZoom = (zs?.maxZoomRatio ?: 8f).coerceAtLeast(1f)
+
+        val exp = cam.cameraInfo.exposureState
+        exposureSupported = exp.isExposureCompensationSupported &&
+            exp.exposureCompensationRange.upper > exp.exposureCompensationRange.lower
+        if (exposureSupported) {
+            exposureMinIndex = exp.exposureCompensationRange.lower
+            exposureMaxIndex = exp.exposureCompensationRange.upper
+            exposureIndex = 0
+            cam.cameraControl.setExposureCompensationIndex(0)
+        } else {
+            showExposureControls = false
+        }
+    }
+
+    // Kemas kini zum kamera & jalankan auto-fokus semula selepas zum stabil (elak gambar kabur)
     LaunchedEffect(boundCamera, uiState.zoomRatio) {
         val cam = boundCamera ?: return@LaunchedEffect
-        val zoomState = cam.cameraInfo.zoomState.value
-        val maxZoom = zoomState?.maxZoomRatio ?: 8f
-        val minZoom = zoomState?.minZoomRatio ?: 1f
-        cam.cameraControl.setZoomRatio(uiState.zoomRatio.coerceIn(minZoom, maxZoom))
+        val clampedZoom = uiState.zoomRatio.coerceIn(hardwareMinZoom, hardwareMaxZoom)
+        cam.cameraControl.setZoomRatio(clampedZoom)
+
+        if (clampedZoom > 1.15f) {
+            delay(280)
+            val pv = previewViewRef ?: return@LaunchedEffect
+            if (pv.width > 0 && pv.height > 0) {
+                runCatching {
+                    val centerPoint = pv.meteringPointFactory.createPoint(
+                        pv.width / 2f,
+                        pv.height / 2f
+                    )
+                    val refocus = FocusMeteringAction.Builder(
+                        centerPoint,
+                        FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                    )
+                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                        .build()
+                    cam.cameraControl.startFocusAndMetering(refocus)
+                }
+            }
+        }
     }
 
     // Sembunyikan gelang fokus selepas 1.1 saat
@@ -200,10 +260,11 @@ fun CameraScreen(
                             cam.cameraControl.startFocusAndMetering(action)
                         }
                     }
-                    .pointerInput(boundCamera, uiState.zoomRatio) {
+                    .pointerInput(boundCamera, uiState.zoomRatio, hardwareMaxZoom) {
                         detectTransformGestures { _, _, zoomChange, _ ->
                             if (zoomChange != 1f) {
-                                onZoomChanged(uiState.zoomRatio * zoomChange)
+                                val next = (uiState.zoomRatio * zoomChange).coerceIn(1f, hardwareMaxZoom.coerceAtMost(8f))
+                                onZoomChanged(next)
                             }
                         }
                     },
@@ -220,7 +281,7 @@ fun CameraScreen(
                 }
             )
 
-            // Ikat CameraX + CameraX Extensions + AiSceneAnalyzer dengan sandaran selamat
+            // Ikat CameraX (Kualiti Maksimum + Resolusi Tertinggi + JPEG 95%) + Extensions + AiSceneAnalyzer
             DisposableEffect(
                 lifecycleOwner,
                 previewViewRef,
@@ -234,7 +295,12 @@ fun CameraScreen(
                 val analyzer = AiSceneAnalyzer(
                     minIntervalMs = 700L,
                     isAnalysisEnabled = {
-                        latestAiEnabled && !latestUseFront && latestMode == CaptureMode.CAMERA
+                        // Hentikan analisis bingkai semasa shutter atau zum digital tinggi (>= 3x) demi ketajaman
+                        latestAiEnabled &&
+                            !latestUseFront &&
+                            latestMode == CaptureMode.CAMERA &&
+                            !latestIsCapturing &&
+                            latestZoomRatio < 3.0f
                     },
                     onResult = { sceneResult ->
                         ContextCompat.getMainExecutor(context).execute {
@@ -282,8 +348,15 @@ fun CameraScreen(
                                 val preview = Preview.Builder().build().also {
                                     it.surfaceProvider = pv.surfaceProvider
                                 }
+
+                                val highestResSelector = ResolutionSelector.Builder()
+                                    .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                                    .build()
+
                                 val capture = ImageCapture.Builder()
-                                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                                    .setJpegQuality(95)
+                                    .setResolutionSelector(highestResSelector)
                                     .setFlashMode(uiState.flashMode.toImageCaptureFlashMode())
                                     .build()
 
@@ -414,7 +487,7 @@ fun CameraScreen(
             )
         }
 
-        // Bar kawalan atas (Flash, AI, HDR/Malam, Grid, Sejarah, Tetapan)
+        // Bar kawalan atas (Flash, AI, Cahaya EV, Grid, Sejarah, Tetapan)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -471,7 +544,6 @@ fun CameraScreen(
                             }
                         }
 
-                        // Suis AI Kamera di bar atas
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = if (settings.aiCameraEnabled) {
@@ -499,6 +571,29 @@ fun CameraScreen(
                                     color = if (settings.aiCameraEnabled) Color.White else Color.White.copy(alpha = 0.65f)
                                 )
                             }
+                        }
+                    }
+
+                    if (hasCameraPermission && exposureSupported) {
+                        IconButton(
+                            onClick = { showExposureControls = !showExposureControls },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (showExposureControls || exposureIndex != 0) {
+                                        Color(0xFFD97706).copy(alpha = 0.78f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.45f)
+                                    }
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Brightness6,
+                                contentDescription = "Laras Cahaya EV",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
 
@@ -565,7 +660,56 @@ fun CameraScreen(
                 }
             }
 
-            // Baris kedua atas: Pemilih CameraX Extensions (Auto / HDR / Malam) jika disokong peranti
+            // Peluncur Pendedahan Cahaya (EV) untuk mengelakkan silau/gelap semasa zum
+            AnimatedVisibility(visible = hasCameraPermission && exposureSupported && showExposureControls) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "EV ${if (exposureIndex > 0) "+$exposureIndex" else "$exposureIndex"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFBBF24)
+                        )
+                        Slider(
+                            value = exposureIndex.toFloat(),
+                            onValueChange = { raw ->
+                                val idx = raw.roundToInt().coerceIn(exposureMinIndex, exposureMaxIndex)
+                                exposureIndex = idx
+                                boundCamera?.cameraControl?.setExposureCompensationIndex(idx)
+                            },
+                            valueRange = exposureMinIndex.toFloat()..exposureMaxIndex.toFloat(),
+                            modifier = Modifier.weight(1f),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFFFBBF24),
+                                activeTrackColor = Color(0xFFFBBF24)
+                            )
+                        )
+                        if (exposureIndex != 0) {
+                            Text(
+                                text = "Reset",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF2DD4BF),
+                                modifier = Modifier.clickable {
+                                    exposureIndex = 0
+                                    boundCamera?.cameraControl?.setExposureCompensationIndex(0)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Baris pemilih CameraX Extensions (Auto / HDR / Malam) jika disokong peranti
             if (hasCameraPermission && !uiState.useFrontCamera && uiState.supportedExtensionModes.size > 1) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -607,7 +751,7 @@ fun CameraScreen(
             }
         }
 
-        // Kawalan bawah (Lencana AI Scene / Butang Terapung Dokumen, Zum, Mod & Shutter)
+        // Kawalan bawah (Lencana AI Scene / Penunjuk Zon Tajam Zum, Zum, Mod & Shutter)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -626,8 +770,8 @@ fun CameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Paparan AI Scene Langsung & Butang Terapung "Dokumen dikesan — Imbas"
-            if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission && settings.aiCameraEnabled && !uiState.useFrontCamera) {
+            // Paparan AI Scene Langsung (diutamakan bila tidak dalam zum digital tinggi)
+            if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission && settings.aiCameraEnabled && !uiState.useFrontCamera && uiState.zoomRatio < 3.0f) {
                 val live = uiState.liveScene
                 if (live.hasStrongDocumentText || live.scene == AiSceneType.DOKUMEN) {
                     Surface(
@@ -707,13 +851,45 @@ fun CameraScreen(
                 }
             }
 
+            // Penunjuk Zon Tajam Zum & Kawalan Pratetap Zum
             if (uiState.activeMode == CaptureMode.CAMERA && hasCameraPermission) {
+                if (uiState.zoomRatio > 1.08f) {
+                    val isSharpZone = uiState.zoomRatio <= 2.25f
+                    val zoomText = String.format(Locale.ENGLISH, "%.1fx", uiState.zoomRatio)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSharpZone) {
+                            Color(0xFF065F46).copy(alpha = 0.85f)
+                        } else {
+                            Color(0xFF92400E).copy(alpha = 0.88f)
+                        }
+                    ) {
+                        Text(
+                            text = if (isSharpZone) {
+                                "Zum $zoomText • Zon Tajam (Penajaman HD aktif)"
+                            } else {
+                                "Zum $zoomText • Zum Digital Tinggi — pegang stabil"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                val zoomPresets = buildList {
+                    add(1f to "1x")
+                    if (hardwareMaxZoom >= 2f) add(2f to "2x")
+                    if (hardwareMaxZoom >= 3f) add(3f to "3x")
+                    if (hardwareMaxZoom >= 5f) add(5f to "5x")
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(1f to "1x", 2f to "2x", 3f to "3x").forEach { (zoomVal, label) ->
-                        val selected = kotlin.math.abs(uiState.zoomRatio - zoomVal) < 0.25f
+                    zoomPresets.forEach { (zoomVal, label) ->
+                        val selected = abs(uiState.zoomRatio - zoomVal) < 0.25f
                         Surface(
                             shape = CircleShape,
                             color = if (selected) Color(0xFF2DD4BF) else Color.Black.copy(alpha = 0.55f),
@@ -828,6 +1004,7 @@ fun CameraScreen(
                 }
 
                 if (uiState.activeMode == CaptureMode.CAMERA) {
+                    val busy = uiState.isCapturing || isShutterBusy
                     Box(
                         modifier = Modifier
                             .size(78.dp)
@@ -835,20 +1012,25 @@ fun CameraScreen(
                             .border(4.dp, Color.White, CircleShape)
                             .padding(6.dp)
                             .clip(CircleShape)
-                            .background(if (uiState.isCapturing) Color(0xFF94A3B8) else Color.White)
-                            .clickable(enabled = !uiState.isCapturing && hasCameraPermission) {
+                            .background(if (busy) Color(0xFF94A3B8) else Color.White)
+                            .clickable(enabled = !busy && hasCameraPermission) {
                                 val cap = imageCapture ?: return@clickable
                                 scope.launch {
-                                    shutterFlashVisible = true
-                                    delay(90)
-                                    shutterFlashVisible = false
-                                    CameraGalleryHelper.capturePhotoToTempFile(context, cap)
-                                        .onSuccess { file -> onPhotoCaptured(file) }
+                                    isShutterBusy = true
+                                    try {
+                                        shutterFlashVisible = true
+                                        delay(80)
+                                        shutterFlashVisible = false
+                                        CameraGalleryHelper.capturePhotoToTempFile(context, cap)
+                                            .onSuccess { file -> onPhotoCaptured(file) }
+                                    } finally {
+                                        isShutterBusy = false
+                                    }
                                 }
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (uiState.isCapturing) {
+                        if (busy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(26.dp),
                                 strokeWidth = 3.dp,

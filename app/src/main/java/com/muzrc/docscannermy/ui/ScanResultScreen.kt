@@ -3,6 +3,11 @@ package com.muzrc.docscannermy.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +60,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,12 +157,58 @@ fun ScanResultScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
+                    var previewScale by remember(editor.currentPageIndex, editor.selectedFilter) {
+                        mutableFloatStateOf(1f)
+                    }
+                    var previewOffset by remember(editor.currentPageIndex, editor.selectedFilter) {
+                        mutableStateOf(Offset.Zero)
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(290.dp)
+                            .height(300.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.Black),
+                            .background(Color.Black)
+                            .pointerInput(editor.currentPageIndex, editor.selectedFilter) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        if (previewScale > 1.05f) {
+                                            previewScale = 1f
+                                            previewOffset = Offset.Zero
+                                        } else {
+                                            previewScale = 2.5f
+                                        }
+                                    }
+                                )
+                            }
+                            .pointerInput(editor.currentPageIndex, editor.selectedFilter) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val pointerCount = event.changes.count { it.pressed }
+                                        if (pointerCount >= 2 || previewScale > 1.05f) {
+                                            val zoomChange = event.calculateZoom()
+                                            val panChange = event.calculatePan()
+                                            val nextScale = (previewScale * zoomChange).coerceIn(1f, 5f)
+                                            if (nextScale <= 1.02f) {
+                                                previewScale = 1f
+                                                previewOffset = Offset.Zero
+                                            } else {
+                                                previewScale = nextScale
+                                                val maxPanX = (size.width * (nextScale - 1f)) / 2f
+                                                val maxPanY = (size.height * (nextScale - 1f)) / 2f
+                                                previewOffset = Offset(
+                                                    x = (previewOffset.x + panChange.x).coerceIn(-maxPanX, maxPanX),
+                                                    y = (previewOffset.y + panChange.y).coerceIn(-maxPanY, maxPanY)
+                                                )
+                                            }
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = editor.currentPreviewBitmap
@@ -157,8 +217,36 @@ fun ScanResultScreen(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = "Pratonton Imbasan",
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = previewScale
+                                        scaleY = previewScale
+                                        translationX = previewOffset.x
+                                        translationY = previewOffset.y
+                                    }
                             )
+                        }
+
+                        if (previewScale > 1.05f) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.Black.copy(alpha = 0.68f),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(8.dp)
+                                    .clickable {
+                                        previewScale = 1f
+                                        previewOffset = Offset.Zero
+                                    }
+                            ) {
+                                Text(
+                                    text = "${String.format(Locale.ENGLISH, "%.1fx", previewScale)} • Reset",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF2DD4BF),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                         }
 
                         if (editor.isProcessingImage) {

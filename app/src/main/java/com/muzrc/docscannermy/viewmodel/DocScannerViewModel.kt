@@ -270,15 +270,20 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
         } else {
             AiSceneType.UMUM
         }
+        val capturedZoom = if (_uiState.value.useFrontCamera) 1f else _uiState.value.zoomRatio
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
-                val enhancedBytes = if (settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled) {
+                val applySceneColor = settings.aiCameraEnabled && settings.aiPhotoEnhanceEnabled
+                val isZoomedSharpen = capturedZoom >= AiPhotoEnhancer.ZOOM_SHARPEN_THRESHOLD
+                val enhancedBytes = if (applySceneColor || isZoomedSharpen) {
                     AiPhotoEnhancer.enhanceCapturedPhotoIfNeeded(
                         sourceFile = tempFile,
                         scene = detectedScene,
-                        jpegQuality = 92
+                        zoomRatio = capturedZoom,
+                        applySceneColor = applySceneColor,
+                        jpegQuality = if (isZoomedSharpen) 95 else 92
                     ).getOrNull()
                 } else {
                     null
@@ -288,7 +293,7 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                     CameraGalleryHelper.saveJpegToGallery(
                         context = app,
                         jpegBytes = enhancedBytes,
-                        filePrefix = "CAM_AI"
+                        filePrefix = if (isZoomedSharpen) "CAM_HD" else "CAM_AI"
                     )
                 } else {
                     CameraGalleryHelper.saveFileToGallery(
@@ -309,10 +314,16 @@ class DocScannerViewModel(application: Application) : AndroidViewModel(applicati
                             lastCapturedBitmap = thumb
                         )
                     }
-                    val toastText = if (enhancedBytes != null && detectedScene != AiSceneType.UMUM) {
-                        "Foto AI (${detectedScene.label}) disimpan ke Galeri"
-                    } else {
-                        "Foto disimpan ke Galeri (DCIM/DocScannerMY)"
+                    val zoomLabel = String.format(Locale.ENGLISH, "%.1fx", capturedZoom)
+                    val toastText = when {
+                        enhancedBytes != null && isZoomedSharpen && applySceneColor && detectedScene != AiSceneType.UMUM ->
+                            "Foto Zum $zoomLabel • AI (${detectedScene.label}) disimpan ke Galeri"
+                        enhancedBytes != null && isZoomedSharpen ->
+                            "Foto Zum $zoomLabel (Penajaman HD) disimpan ke Galeri"
+                        enhancedBytes != null && detectedScene != AiSceneType.UMUM ->
+                            "Foto AI (${detectedScene.label}) disimpan ke Galeri"
+                        else ->
+                            "Foto disimpan ke Galeri (DCIM/DocScannerMY)"
                     }
                     _events.emit(UiEvent.ShowMessage(toastText))
                 }.onFailure { err ->

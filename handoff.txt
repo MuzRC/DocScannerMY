@@ -5,7 +5,7 @@ Pencipta      : Musa Bin Sarudin (MuzRC)
 Repositori    : https://github.com/MuzRC/DocScannerMY
 Pakej         : com.muzrc.docscannermy
 Platform      : Android (Kotlin + Jetpack Compose)
-Sasaran Khas  : Aplikasi Kamera Harian AI dengan Naik Taraf Text Scanner (CameraX + Extensions HDR/Malam + AI Scene + ML Kit Document Scanner gaya Snap30 + OCR Luar Talian + AI BYOK Gemini)
+Sasaran Khas  : Aplikasi Kamera Harian AI dengan Naik Taraf Text Scanner & Kualiti Zum HD (CameraX + Extensions HDR/Malam + AI Scene + ML Kit Document Scanner gaya Snap30 + OCR Luar Talian + AI BYOK Gemini)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Bahasa Melayu
@@ -29,24 +29,23 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
 1. SPESIFIKASI TERAS & SENI BINA DOCSCANNERMY
 ------------------------------------------------------------
 - Konsep Teras (DISAHKAN PENGGUNA):
-  * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera + CameraX Extensions HDR/Malam) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
+  * Berfungsi sebagai aplikasi kamera harian pintar (AI Kamera + CameraX Extensions HDR/Malam + Kualiti Zum HD) yang dilengkapi mod "Text Scanner Upgrade" menggunakan cara kerja pengimbas daripada Snap30.
   * Ciri khusus Snap30 yang DIBUANG: had simpanan 30 hari, pengesan tarikh AI khusus borang, jadual peringatan jam 06:00-08:00, dan kunci biometrik.
 - Rangka Asas & Storan Tetapan BYOK + AI Kamera (SIAP FASA 1 & FASA 5A):
   * AppModels.kt, SettingsStore.kt, AppErrorLogger.kt (penapis keselamatan kunci API), Theme.kt (Dwi-Tema).
-- Enjin Kamera, Text Scanner Upgrade, AI Kamera & OCR Hibrid BYOK (SIAP FASA 2 & FASA 5A):
+- Enjin Kamera, Text Scanner Upgrade, AI Kamera, Kualiti Zum & OCR Hibrid BYOK (SIAP FASA 2, 5A & FASA 5.1):
   * ScanLauncherHelper.kt (ML Kit Document Scanner gaya Snap30, 1-20 halaman & import galeri).
   * ImageCompressor.kt (nyahkod selamat EXIF/Photo Picker, putaran, 4 penapis dokumen, pembina PDF A4 berbilang halaman).
   * CameraGalleryHelper.kt (tangkapan CameraX, flash/torch, simpan MediaStore DCIM/DocScannerMY & PDF Downloads/DocScannerMY, pratonton foto terkini).
   * CameraExtensionsHelper.kt (Auto, HDR, Mod Malam / Night dengan sandaran selamat ke Normal).
-  * AiSceneAnalyzer.kt (analisis langsung luar talian setiap 700 ms untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, Potret).
-  * AiPhotoEnhancer.kt (pelarasan warna foto automatik mengikut adegan AI).
+  * AiSceneAnalyzer.kt (analisis langsung luar talian setiap 700 ms untuk auto-kesan Dokumen/Teks, Cahaya Malap, Makanan, Landskap, Potret; berhenti seketika semasa shutter & zum tinggi >= 3.0x).
+  * AiPhotoEnhancer.kt (FASA 5.1: profil warna adegan AI + penajaman tepi khusus zum >= 1.45x menggunakan thresholded unsharp mask baris demi baris ~75 KB RAM, mengekalkan resolusi tinggi sehingga 4096 px & kualiti JPEG 95%).
   * TextOcrEngine.kt (ML Kit Offline dwi-laluan + AI Gemini BYOK + tindakan pintar Terjemah BM/EN, Ringkas, Susun Resit/Jadual).
   * ScanHistoryStore.kt (storan sejarah imbasan tempatan tanpa had 30 hari).
-- Integrasi UI Penuh AI Kamera, Pintasan & Tindakan Pintar BYOK (SIAP FASA 3, 4.1 & FASA 5B):
-  * CameraScreen.kt: Suis AI di bar atas, pemilih mod CameraX Extensions (Normal / AI Auto / HDR / Malam) apabila disokong peranti, lencana adegan AI langsung, butang terapung "Dokumen dikesan — Ketik untuk Imbas" bersama pratonton teks, pengikatan selamat ImageAnalysis + Extensions (auto-sandaran tanpa crash).
-  * ScanResultScreen.kt: Kad "Tindakan AI Pintar (BYOK)" dengan cip satu ketik Terjemah BM, Terjemah EN, Ringkas, dan Susun Resit beserta panel hasil (Salin, Ganti Teks, Kongsi, Tutup).
-  * SettingsScreen.kt: Kad "AI Kamera & Mod HDR/Malam" (suis AI Kamera Langsung, Penambahbaik Warna Foto AI, pemilih CameraX Extensions) di samping tetapan BYOK, kamera, tema, In-App Updater, dan Log Ralat.
-  * DocScannerViewModel.kt & MainActivity.kt: Menyambungkan penambahbaikan warna foto AI automatik semasa simpan ke Galeri, tindakan pintar BYOK, Quick Settings Tile ("Imbas Teks"), dan kongsi masuk gambar daripada WhatsApp/Galeri.
+- Integrasi UI Penuh AI Kamera, Naik Taraf Zum, Pintasan & Tindakan Pintar BYOK (SIAP FASA 3, 4.1, 5B & FASA 5.1):
+  * CameraScreen.kt (FASA 5.1): ImageCapture dinaik taraf kepada CAPTURE_MODE_MAXIMIZE_QUALITY + ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY + JPEG 95%; auto-fokus semula setiap kali zum berubah (debounce 280 ms); peluncur pendedahan cahaya EV di bar atas; penunjuk Zon Tajam (<= 2.25x) vs Zum Digital Tinggi + pratetap 1x/2x/3x/5x mengikut had perkakasan; hentikan ImageAnalysis semasa shutter & zum >= 3x.
+  * ScanResultScreen.kt (FASA 5.1): Pratonton imbasan menyokong pinch-to-zoom (1x-5x), pan, dan ketik 2 kali untuk zum/reset tanpa mengganggu tatalan skrin pada 1x, bersama kad Tindakan AI Pintar (BYOK).
+  * SettingsScreen.kt, DocScannerViewModel.kt & MainActivity.kt: Integrasi penuh AI Kamera, Extensions, BYOK, Quick Settings Tile ("Imbas Teks"), dan kongsi masuk gambar daripada WhatsApp/Galeri.
 - Semakan Sistem In-App Updater Manual (Peraturan 8 - DISAHKAN AKTIF FASA 4):
   * Butang manual "Semak Kemaskini", "Muat Turun & Pasang", "Batal Muat Turun", "Pasang Sekarang", dan "Pasang APK" dalam UpdaterCard.kt pada Skrin Tetapan.
   * UpdateChecker.kt + UpdateDownloadService.kt (Foreground Service dataSync + PARTIAL_WAKE_LOCK + WifiLock screen-off download + pengesahan saiz & SHA-256 + auto-install tidak menyekat melalui FileProvider).
@@ -54,7 +53,7 @@ Tema UI       : Dwi-Tema (Gelap Lalai, Cerah & Ikut Sistem)
   * .github/workflows/build-apk.yml aktif dengan 5 Repository Secrets (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, STORE_PASSWORD, KEY_PASSWORD).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 5B - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 5.1 - LENGKAP)
 ------------------------------------------------------------
 DocScannerMY/
 ├── .github/
@@ -124,39 +123,34 @@ DocScannerMY/
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- FASA 0 hingga FASA 4 (SELESAI & DISAHKAN BERJAYA PADA PERANTI - 30 Disember 2026):
-  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, UI penuh 4 skrin, In-App Updater manual (Peraturan 8), dan binaan APK Release GitHub Actions.
-- FASA 4.1 (SELESAI - 30 Disember 2026):
-  * Quick Settings Tile ("Imbas Teks"), terima kongsi gambar tunggal/berbilang dari WhatsApp & Galeri terus ke OCR, dan STILL_IMAGE_CAMERA.
-- FASA 5A (SELESAI - 30 Disember 2026):
-  * Kebergantungan CameraX Extensions 1.4.1 & ML Kit Image Labeling 17.0.9, CameraExtensionsHelper.kt, AiSceneAnalyzer.kt, AiPhotoEnhancer.kt, model AI dalam AppModels.kt & SettingsStore.kt, serta runSmartTextAction BYOK dalam TextOcrEngine.kt.
-- FASA 5B (DIJANA - 30 Disember 2026):
-  * Integrasi UI penuh kesemua 4 ciri AI dalam DocScannerViewModel.kt, CameraScreen.kt, ScanResultScreen.kt, SettingsScreen.kt, dan MainActivity.kt.
-  * Mengemas kini handoff.txt sebagai versi lengkap Fasa 5B.
+- FASA 0 hingga FASA 4.1 (SELESAI & DISAHKAN BERJAYA PADA PERANTI - 30 Disember 2026):
+  * Rangka asas, enjin kamera & Text Scanner gaya Snap30, OCR Hibrid BYOK, UI penuh 4 skrin, In-App Updater manual (Peraturan 8), Quick Settings Tile, kongsi gambar WhatsApp/Galeri, dan binaan APK Release GitHub Actions.
+- FASA 5A & FASA 5B (SELESAI - 30 Disember 2026):
+  * Penambahan penuh 4 ciri AI (Auto-kesan dokumen langsung, AI Scene Labeling, CameraX Extensions HDR/Malam/Auto, dan Tindakan AI Pintar BYOK).
+- FASA 5.1 (DIJANA - 30 Disember 2026):
+  * Naik taraf kualiti gambar semasa zum pada CameraScreen.kt (CAPTURE_MODE_MAXIMIZE_QUALITY, ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY, JPEG 95%, auto-fokus semula selepas zum stabil, peluncur cahaya EV, penunjuk Zon Tajam vs Zum Digital Tinggi, dan hentikan beban ImageAnalysis semasa shutter atau zum >= 3x).
+  * Penajaman tepi khusus zum (>= 1.45x) yang jimat RAM (~75 KB sliding window) & mengekalkan resolusi sehingga 4096 px dalam AiPhotoEnhancer.kt serta penyambungan aliran simpanan dalam DocScannerViewModel.kt.
+  * Penambahan pinch-to-zoom (1x-5x), pan & ketik 2 kali pada pratonton imbasan dalam ScanResultScreen.kt.
+  * Kemas kini handoff.txt.
 
 [SEDANG DILAKSANAKAN]
-- Menunggu pengguna menyahmampat DocScannerMY_Fasa5B_UI_AI.zip ke ~/DocScannerMY dan push ke GitHub (TANPA [skip ci]) untuk membina keluaran APK AI Kamera baharu.
+- Menunggu pengguna menyahmampat DocScannerMY_Fasa5_1_ZoomQuality.zip ke ~/DocScannerMY dan push ke GitHub (branch main) untuk membina keluaran APK Fasa 5.1.
 
 [DALAM PERANCANGAN]
-- Kemas kini terus melalui In-App Updater (Tetapan -> Semak Kemaskini -> Muat Turun & Pasang) selepas binaan Fasa 5B siap di GitHub Actions.
-- Ujian lapangan ciri AI baharu:
-  1. Halakan kamera ke dokumen/resit untuk sahkan butang terapung "Dokumen dikesan — Ketik untuk Imbas".
-  2. Uji lencana adegan AI (Makanan, Landskap, Cahaya Malap) dan penambahbaikan warna foto AI.
-  3. Uji pemilih Mod HDR/Malam (CameraX Extensions) jika perkakasan menyokongnya.
-  4. Uji butang Tindakan AI Pintar BYOK (Terjemah BM/EN, Ringkas, Susun Resit) pada Skrin Hasil.
+- Ujian lapangan kualiti zum baharu (1x, 2x, 3x, peluncur cahaya EV, dan pinch-to-zoom pratonton hasil).
+- Kemas kini pilihan seterusnya jika diperlukan: kemaskan paparan saiz bertindih pada UpdaterCard.kt dan/atau pengecilan saiz APK (mod unbundled ML Kit + tapis ABI).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5B - INTEGRASI UI AI PENUH)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5.1 - NAIK TARAF KUALITI ZUM)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
+- app/src/main/java/com/muzrc/docscannermy/engine/AiPhotoEnhancer.kt
 - app/src/main/java/com/muzrc/docscannermy/viewmodel/DocScannerViewModel.kt
 - app/src/main/java/com/muzrc/docscannermy/ui/CameraScreen.kt
 - app/src/main/java/com/muzrc/docscannermy/ui/ScanResultScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/ui/SettingsScreen.kt
-- app/src/main/java/com/muzrc/docscannermy/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]
